@@ -1,0 +1,19 @@
+{
+  "name": "@web-agent/plugin-cloud-agent-adapter",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@web-agent/plugin-contracts": "workspace:*",
+    "@web-agent/plugin-core": "workspace:*",
+    "@web-agent/plugin-opentiny-adapter": "workspace:*"
+  }
+}

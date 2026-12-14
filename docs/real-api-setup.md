@@ -1,0 +1,114 @@
+# 自研 Cloud Agent + WebAgent 接入
+
+## 全局配置
+
+所有前端和 BFF 环境变量统一放在仓库根目录的 `.env`：
+
+```bash
+cp .env.example .env
+```
+
+BFF 负责 Cloud Agent Token、Agent、Environment、Session 和 WebAgent MCP 绑定。
+
+## 前端配置
+
+在根目录 `.env` 中配置：
+
+```dotenv
+VITE_USE_FIXTURE=false
+VITE_WEB_AGENT_ENDPOINT=https://your-own-web-agent.example.com/api/v1/webmcp/mcp
+VITE_WEB_AGENT_TOKEN=
+VITE_MANIFEST_ENDPOINT=http://localhost:8245/api/v1/plugin/manifests/current
+VITE_CLOUD_AGENT_BFF_BASE_URL=http://localhost:8245/api/v1/agent
+VITE_PLUGIN_BFF_TOKEN=development-bff-token
+```
+
+同一份 `.env` 还需要 Cloud Agent 配置：
+
+```dotenv
+CLOUD_AGENT_TOKEN=
+CLOUD_AGENT_BASE_URL=http://127.0.0.1:8090
+CLOUD_AGENT_AGENT_ID=
+CLOUD_AGENT_AGENT_VERSION=
+CLOUD_AGENT_ENVIRONMENT_ID=
+CLOUD_AGENT_VAULT_IDS=
+CLOUD_AGENT_MODEL=deepseek-v4.1-flash
+CLOUD_AGENT_SYSTEM=你是企业业务智能助手，通过 WebAgent 调用当前页面工具完成任务。
+CLOUD_AGENT_AUTO_APPROVE=true
+
+WEB_AGENT_URL=https://your-own-web-agent.example.com/api/v1/webmcp/mcp
+```
+
+只有 `CLOUD_AGENT_TOKEN` 是必填。`CLOUD_AGENT_AGENT_ID` 和
+`CLOUD_AGENT_ENVIRONMENT_ID` 留空时，BFF 会分别创建默认基础 Agent 和
+Environment；如果已有稳定资源，建议填写现有 ID 以复用模型、System Prompt、
+Skills 和工具配置。
+
+`VITE_PLUGIN_BFF_TOKEN` 对应 BFF 的 `AGENT_SERVER_API_KEY`。
+
+`VITE_WEB_AGENT_ENDPOINT` 和 `WEB_AGENT_URL` 必须指向你们自己部署的 WebAgent。
+当前 WebAgent 已实现在 NestJS BFF 中，对应路由：
+
+```text
+/api/v1/webmcp/ping
+/api/v1/webmcp/mcp
+/api/v1/webmcp/sse
+/api/v1/webmcp/messages
+/api/v1/webmcp/list
+/api/v1/webmcp/client
+/api/v1/webmcp/tools
+```
+
+浏览器通常配置本地地址：
+
+```dotenv
+VITE_WEB_AGENT_ENDPOINT=http://127.0.0.1:8245/api/v1/webmcp/mcp
+```
+
+Cloud Agent 必须使用它能访问到的主机地址：
+
+```dotenv
+WEB_AGENT_URL=http://YOUR_HOST_IP:8245/api/v1/webmcp/mcp
+```
+
+代码中不再提供第三方 WebAgent 默认地址。`VITE_WEB_AGENT_TOKEN` 是浏览器
+连接 WebAgent 的短期 Token；未启鉴权时可以留空。
+
+`VITE_MANIFEST_ENDPOINT` 由本项目的 NestJS BFF 提供。本地默认地址是：
+
+```text
+http://localhost:8245/api/v1/plugin/manifests/current
+```
+
+生产环境替换成部署后的 BFF 地址。如果 Cloud Agent 访问的 WebAgent 也启用了
+Bearer 鉴权，凭证应配置为 Cloud Agent Vault，并把 Vault ID 配置到 BFF 的
+`CLOUD_AGENT_VAULT_IDS`。
+
+## 启动前端
+
+```bash
+pnpm dev
+```
+
+根目录的 `pnpm dev` 会同时启动：
+
+- Playground：默认 `http://localhost:8345`
+- Cloud Agent BFF：默认 `http://localhost:8245`
+
+页面显示：
+
+```text
+已启用自研 Cloud Agent、WebAgent 和 OpenTiny WebMCP
+```
+
+## 数据流
+
+1. OpenTiny 在页面注册 `ui.list_targets` 和 `ui.apply_patch`。
+2. `WebMcpClient` 连接 WebAgent，返回页面 `sessionId`。
+3. 插件请求 BFF `/sessions/{sessionId}/prepare`。
+4. BFF 创建页面专属 Cloud Agent 和 Session，并配置 WebAgent MCP URL。
+5. 用户消息经由 BFF 发送给 Cloud Agent。
+6. Cloud Agent 通过 WebAgent 调用页面工具。
+7. BFF 把 Cloud Agent 事件转换后通过 SSE 返回插件。
+
+`CLOUD_AGENT_TOKEN` 不得出现在任何 `VITE_*` 变量中。

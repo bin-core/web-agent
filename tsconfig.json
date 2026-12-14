@@ -1,0 +1,43 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": false,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "esModuleInterop": true,
+    "verbatimModuleSyntax": true,
+    "jsx": "react-jsx",
+    "paths": {
+      "@web-agent/plugin-contracts": ["./packages/plugin-contracts/src/index.ts"],
+      "@web-agent/plugin-core": ["./packages/plugin-core/src/index.ts"],
+      "@web-agent/plugin-host-bridge": ["./packages/plugin-host-bridge/src/index.ts"],
+      "@web-agent/plugin-remote-runtime": [
+        "./packages/plugin-remote-runtime/src/index.ts"
+      ],
+      "@web-agent/plugin-opentiny-adapter": [
+        "./packages/plugin-opentiny-adapter/src/index.ts"
+      ],
+      "@web-agent/plugin-cloud-agent-adapter": [
+        "./packages/plugin-cloud-agent-adapter/src/index.ts"
+      ],
+      "@web-agent/plugin-ui-react": ["./packages/plugin-ui-react/src/index.ts"]
+    }
+  },
+  "include": [
+    "apps/**/*.ts",
+    "apps/**/*.tsx",
+    "packages/**/*.ts",
+    "packages/**/*.tsx",
+    "vitest.config.ts",
+    "eslint.config.js",
+    "prettier.config.js"
+  ],
+  "exclude": ["apps/agent-server"]
+}

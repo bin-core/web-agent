@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>智能助手插件演示</title>
+  </head>
+  <body>
+    <main class="page">
+      <header class="hero">
+        <p class="kicker">宿主应用演示</p>
+        <h1>文章编辑工作台</h1>
+        <p>本页面不依赖任何前端框架，悬浮智能助手以独立插件方式加载。</p>
+        <p id="runtime-status" class="runtime-status" role="status">正在检查接口配置……</p>
+      </header>
+
+      <section class="editor-shell">
+        <label>
+          <span>文章标题</span>
+          <input id="article-title" value="未命名文章" />
+        </label>
+        <label>
+          <span>文章正文</span>
+          <textarea id="article-body">从这里开始写作。</textarea>
+        </label>
+        <label>
+          <span>封面图片地址</span>
+          <input id="article-cover" value="" placeholder="尚未选择封面图片" />
+        </label>
+        <div class="preview">
+          <span>当前封面</span>
+          <img id="cover-preview" alt="文章封面预览" hidden />
+        </div>
+      </section>
+
+      <section class="prompts">
+        <p>演示指令</p>
+        <code>把标题设置为西湖冬景</code>
+        <code>把正文设置为一篇安静的西湖漫游指南。</code>
+        <code>把封面设置为https://images.example.com/west-lake.jpg</code>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

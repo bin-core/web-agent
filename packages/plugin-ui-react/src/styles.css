@@ -1,0 +1,220 @@
+@import 'tailwindcss';
+
+:host {
+  all: initial;
+  --wa-ink: #15221d;
+  --wa-muted: #66736d;
+  --wa-surface: #ffffff;
+  --wa-accent: #0b6b4f;
+  --wa-line: #dfe8e3;
+  font-family:
+    Inter,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+}
+
+.wa-root {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 2147483000;
+  color: var(--wa-ink);
+}
+
+.wa-launcher {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  margin-left: auto;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--wa-accent), white 30%);
+  border-radius: 999px;
+  background: var(--wa-accent);
+  color: white;
+  box-shadow: 0 18px 45px rgb(4 44 32 / 28%);
+  cursor: pointer;
+}
+
+.wa-launcher-mark {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.wa-panel {
+  display: flex;
+  width: min(390px, calc(100vw - 32px));
+  height: min(620px, calc(100vh - 112px));
+  margin-bottom: 14px;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--wa-line);
+  border-radius: 22px;
+  background: var(--wa-surface);
+  box-shadow: 0 24px 70px rgb(15 39 30 / 22%);
+}
+
+.wa-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--wa-line);
+  padding: 16px 18px;
+  background:
+    radial-gradient(circle at 0 0, rgb(11 107 79 / 12%), transparent 46%), white;
+}
+
+.wa-eyebrow,
+.wa-status,
+.wa-progress {
+  margin: 0;
+}
+
+.wa-eyebrow {
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.wa-status {
+  margin-top: 3px;
+  color: var(--wa-muted);
+  font-size: 11px;
+}
+
+.wa-progress {
+  max-width: 280px;
+  margin-top: 6px;
+  overflow: hidden;
+  color: var(--wa-accent);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wa-icon-button {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 10px;
+  background: #edf4f0;
+  color: var(--wa-ink);
+  cursor: pointer;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.wa-messages {
+  display: flex;
+  flex: 1;
+  gap: 12px;
+  overflow-y: auto;
+  padding: 18px;
+  flex-direction: column;
+  background: #fbfdfc;
+}
+
+.wa-empty {
+  margin: auto;
+  max-width: 230px;
+  color: var(--wa-muted);
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.wa-message {
+  max-width: 88%;
+  border: 1px solid var(--wa-line);
+  border-radius: 16px;
+  padding: 10px 12px;
+  background: white;
+}
+
+.wa-message-user {
+  align-self: flex-end;
+  border-color: transparent;
+  background: var(--wa-accent);
+  color: white;
+}
+
+.wa-message-error {
+  border-color: #e6b7b7;
+  background: #fff5f5;
+}
+
+.wa-role {
+  display: block;
+  margin-bottom: 4px;
+  opacity: 0.65;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.wa-message p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.wa-composer {
+  display: flex;
+  gap: 8px;
+  border-top: 1px solid var(--wa-line);
+  padding: 12px;
+  background: white;
+}
+
+.wa-input {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid var(--wa-line);
+  border-radius: 12px;
+  outline: none;
+  padding: 10px 12px;
+  color: var(--wa-ink);
+  background: white;
+  font: inherit;
+  font-size: 13px;
+}
+
+.wa-input:focus {
+  border-color: var(--wa-accent);
+  box-shadow: 0 0 0 3px rgb(11 107 79 / 10%);
+}
+
+.wa-send {
+  border: 0;
+  border-radius: 12px;
+  padding: 0 14px;
+  background: var(--wa-accent);
+  color: white;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.wa-send:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wa-panel {
+    animation: wa-rise 180ms ease-out;
+  }
+
+  @keyframes wa-rise {
+    from {
+      transform: translateY(8px) scale(0.98);
+      opacity: 0;
+    }
+  }
+}

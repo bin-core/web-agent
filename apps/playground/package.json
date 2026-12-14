@@ -1,0 +1,20 @@
+{
+  "name": "@web-agent/playground",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@web-agent/plugin": "workspace:*",
+    "@web-agent/plugin-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "tailwindcss": "4.3.5",
+    "vite": "8.4.2"
+  }
+}

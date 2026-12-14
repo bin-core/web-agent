@@ -1,0 +1,86 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AgentTransportEvent } from '@web-agent/plugin-contracts'
+import { CloudAgentTransport } from '../src'
+
+const bridgeMocks = vi.hoisted(() => ({
+  connect: vi.fn(async () => 'page-session-1'),
+  close: vi.fn(async () => undefined),
+  updateLocalTools: vi.fn()
+}))
+
+vi.mock('@web-agent/plugin-opentiny-adapter', () => ({
+  OpenTinyPageBridge: class {
+    connect = bridgeMocks.connect
+    close = bridgeMocks.close
+    updateLocalTools = bridgeMocks.updateLocalTools
+  }
+}))
+
+describe('CloudAgentTransport', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('prepares the BFF session and streams normalized chat events', async () => {
+    const encoder = new TextEncoder()
+    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+      const url = String(input)
+      if (url.endsWith('/prepare')) {
+        return Response.json({ sessionId: 'cloud-session-1' })
+      }
+      if (url.endsWith('/chat/stream')) {
+        return new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(
+                encoder.encode('event: delta\ndata: {"text":"西湖"}\n\n')
+              )
+              controller.enqueue(
+                encoder.encode('event: done\ndata: {"content":"西湖冬景"}\n\n')
+              )
+              controller.close()
+            }
+          }),
+          { headers: { 'Content-Type': 'text/event-stream' } }
+        )
+      }
+      if (url.endsWith('/close')) return Response.json({ closed: true })
+      return new Response('not found', { status: 404 })
+    })
+
+    const transport = new CloudAgentTransport({
+      bffBaseUrl: 'http://localhost:8245/api/v1/agent',
+      webAgentToken: 'web-agent-token',
+      fetch: fetchMock as typeof fetch
+    })
+    const events: AgentTransportEvent[] = []
+    transport.subscribe((event) => events.push(event))
+
+    await transport.connect({
+      tenantId: 'tenant-a',
+      appId: 'editor',
+      endpoint: 'https://web-agent.example.com/mcp',
+      locale: 'zh-CN',
+      credential: 'bff-token'
+    })
+    await transport.sendMessage({ text: '生成西湖冬景', runId: 'run-1' })
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://localhost:8245/api/v1/agent/sessions/page-session-1/prepare',
+      expect.objectContaining({ method: 'POST' })
+    )
+    expect(events).toContainEqual({
+      type: 'assistant.delta',
+      runId: 'run-1',
+      delta: '西湖'
+    })
+    expect(events).toContainEqual({
+      type: 'assistant.completed',
+      runId: 'run-1',
+      content: '西湖冬景'
+    })
+
+    await transport.disconnect()
+    expect(bridgeMocks.close).toHaveBeenCalledOnce()
+  })
+})

@@ -1,0 +1,32 @@
+{
+  "name": "@web-agent/plugin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.tsx"
+  },
+  "types": "./src/index.tsx",
+  "scripts": {
+    "build": "vite build",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@web-agent/plugin-contracts": "workspace:*",
+    "@web-agent/plugin-core": "workspace:*",
+    "@web-agent/plugin-host-bridge": "workspace:*",
+    "@web-agent/plugin-cloud-agent-adapter": "workspace:*",
+    "@web-agent/plugin-remote-runtime": "workspace:*",
+    "@web-agent/plugin-ui-react": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "tailwindcss": "4.3.5",
+    "vite": "8.4.2"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "1",
+  "version": "1.0.0",
+  "tenantId": "demo-tenant",
+  "appId": "article-editor",
+  "issuedAt": "2026-12-14T00:00:00.000Z",
+  "expiresAt": "2027-12-14T00:00:00.000Z",
+  "agent": {
+    "endpoint": "http://localhost:3000/api/v1/webmcp/mcp",
+    "transport": "streamableHttp"
+  },
+  "skills": [],
+  "mcpServers": []
+}
