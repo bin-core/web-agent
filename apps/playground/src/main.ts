@@ -11,6 +11,13 @@ const runtimeStatus = requiredElement<HTMLElement>('#runtime-status')
 const useFixture = import.meta.env.VITE_USE_FIXTURE === 'true'
 const webAgentEndpoint = import.meta.env.VITE_WEB_AGENT_ENDPOINT?.trim()
 const webAgentToken = import.meta.env.VITE_WEB_AGENT_TOKEN?.trim()
+const configuredPageToolsMode = import.meta.env.VITE_PAGE_TOOLS_MODE?.trim()
+const pageToolsMode =
+  configuredPageToolsMode === 'adapter' || configuredPageToolsMode === 'hybrid'
+    ? configuredPageToolsMode
+    : configuredPageToolsMode === 'generic'
+      ? 'generic'
+      : 'hybrid'
 const manifestEndpoint = import.meta.env.VITE_MANIFEST_ENDPOINT?.trim()
 const cloudAgentBffBaseUrl = import.meta.env.VITE_CLOUD_AGENT_BFF_BASE_URL?.trim()
 const bffToken = import.meta.env.VITE_PLUGIN_BFF_TOKEN?.trim()
@@ -24,12 +31,12 @@ if (!canInitialize) {
   runtimeStatus.textContent = !webAgentEndpoint
     ? '尚未配置自有 WebAgent 地址'
     : cloudAgentBffBaseUrl && bffToken
-      ? 'Cloud Agent BFF 已连接，但服务端缺少 CLOUD_AGENT_TOKEN 或 WEB_AGENT_URL'
+      ? 'Cloud Agent BFF 已连接，但服务端缺少 CLOUD_AGENT_TOKEN 或 CLOUD_AGENT_AGENT_ID'
       : '真实接口尚未配置：请填写 Cloud Agent BFF 地址和插件访问令牌'
 } else {
   runtimeStatus.textContent = useFixture
     ? '当前为本地演示模式，不会调用 Cloud Agent 或 WebAgent'
-    : '已启用自研 Cloud Agent、WebAgent 和 OpenTiny WebMCP'
+    : `已启用自研 Cloud Agent、WebAgent 和 OpenTiny WebMCP（${pageToolsMode} 模式）`
 }
 
 const plugin = canInitialize
@@ -37,6 +44,7 @@ const plugin = canInitialize
       tenantId: 'demo-tenant',
       appId: 'article-editor',
       locale: 'zh-CN',
+      pageToolsMode,
       title: '内容智能助手',
       agentEndpoint: webAgentEndpoint ?? '',
       ...(manifestEndpoint ? { manifestEndpoint } : {}),
@@ -52,7 +60,7 @@ const plugin = canInitialize
     })
   : undefined
 
-if (plugin) {
+if (plugin && pageToolsMode !== 'generic') {
   plugin.registerUiAdapter({
     id: 'article-editor',
     async listTargets() {
@@ -106,7 +114,9 @@ if (plugin) {
       return { success: true }
     }
   })
+}
 
+if (plugin) {
   plugin.on('ui-patch', (event) => {
     console.info('[智能助手] 页面写入结果', event.data)
   })

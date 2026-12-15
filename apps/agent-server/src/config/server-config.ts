@@ -15,8 +15,6 @@ export type AgentServerConfig = {
     agentId?: string
     agentVersion?: number
     environmentId?: string
-    model: string
-    system: string
     vaultIds: string[]
     autoApprove: boolean
   }
@@ -48,10 +46,6 @@ export function loadServerConfig(env = process.env): AgentServerConfig {
       ...(env.CLOUD_AGENT_ENVIRONMENT_ID
         ? { environmentId: env.CLOUD_AGENT_ENVIRONMENT_ID }
         : {}),
-      model: env.CLOUD_AGENT_MODEL ?? 'deepseek-v4.1-flash',
-      system:
-        env.CLOUD_AGENT_SYSTEM ??
-        '你是企业业务智能助手，通过 WebAgent 调用当前页面工具完成任务。',
       vaultIds: splitList(env.CLOUD_AGENT_VAULT_IDS),
       autoApprove: env.CLOUD_AGENT_AUTO_APPROVE !== 'false'
     },
@@ -68,13 +62,7 @@ export function loadServerConfig(env = process.env): AgentServerConfig {
 }
 
 export function isCloudAgentConfigured(config: AgentServerConfig): boolean {
-  return Boolean(config.cloudAgent.token && config.webAgent.url)
-}
-
-export function buildWebAgentMcpUrl(baseUrl: string, sessionId: string): string {
-  const url = new URL(baseUrl)
-  url.searchParams.set('sessionId', sessionId)
-  return url.toString()
+  return Boolean(config.cloudAgent.token && config.cloudAgent.agentId)
 }
 
 function parseRemoteMcpServers(raw: string | undefined): RemoteMcpConfig[] {

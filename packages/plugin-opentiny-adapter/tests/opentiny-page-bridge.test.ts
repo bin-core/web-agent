@@ -4,8 +4,17 @@ import { OpenTinyPageBridge } from '../src'
 
 const mocks = vi.hoisted(() => ({
   initializeBuiltinWebMCP: vi.fn(),
+  registerPageAgentTool: vi.fn(() => ({
+    showMask: vi.fn(),
+    hideMask: vi.fn(),
+    resetSession: vi.fn()
+  })),
   connect: vi.fn(async () => ({ sessionId: 'page-session', transport: {} })),
   close: vi.fn(async () => undefined)
+}))
+
+vi.mock('@opentiny/next-sdk/dist/runtime.es.js', () => ({
+  registerPageAgentTool: mocks.registerPageAgentTool
 }))
 
 vi.mock('@opentiny/next-sdk/core', () => ({
@@ -41,6 +50,9 @@ describe('OpenTinyPageBridge', () => {
 
     await expect(bridge.connect()).resolves.toBe('page-session')
     expect(mocks.initializeBuiltinWebMCP).toHaveBeenCalledOnce()
+    expect(mocks.registerPageAgentTool).toHaveBeenCalledWith({
+      enableExecuteJavascript: false
+    })
     expect(mocks.connect).toHaveBeenCalledWith(
       expect.objectContaining({
         agent: true,
@@ -52,5 +64,17 @@ describe('OpenTinyPageBridge', () => {
     expect((document as any).modelContext.registerTool).toHaveBeenCalledOnce()
     await bridge.close()
     expect(mocks.close).toHaveBeenCalledOnce()
+  })
+
+  it('skips the generic page tool in adapter-only mode', async () => {
+    const bridge = new OpenTinyPageBridge({
+      endpoint: 'https://web-agent.example.com/mcp',
+      genericPageTool: false
+    })
+
+    await bridge.connect()
+
+    expect(mocks.registerPageAgentTool).not.toHaveBeenCalled()
+    await bridge.close()
   })
 })

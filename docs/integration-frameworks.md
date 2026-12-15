@@ -3,6 +3,10 @@
 The distributable has no host framework peer dependency. React is bundled inside
 the floating widget.
 
+The Adapter examples on this page work with the default `hybrid` mode or an
+explicit `pageToolsMode: 'adapter'`. The `generic` mode does not register UI
+Adapters.
+
 ## Plain JavaScript
 
 ```html

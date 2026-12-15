@@ -15,6 +15,9 @@
     "verbatimModuleSyntax": true,
     "jsx": "react-jsx",
     "paths": {
+      "@opentiny/next-sdk/dist/runtime.es.js": [
+        "./packages/plugin-opentiny-adapter/src/opentiny-runtime.d.ts"
+      ],
       "@web-agent/plugin-contracts": ["./packages/plugin-contracts/src/index.ts"],
       "@web-agent/plugin-core": ["./packages/plugin-core/src/index.ts"],
       "@web-agent/plugin-host-bridge": ["./packages/plugin-host-bridge/src/index.ts"],

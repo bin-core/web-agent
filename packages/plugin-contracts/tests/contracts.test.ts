@@ -16,7 +16,17 @@ describe('plugin contracts', () => {
     })
 
     expect(config.locale).toBe('zh-CN')
+    expect(config.pageToolsMode).toBe('hybrid')
     expect(config.limits.maxPatchBytes).toBe(262_144)
+
+    const generic = pluginConfigSchema.parse({
+      tenantId: 'tenant-a',
+      appId: 'editor',
+      pageToolsMode: 'generic',
+      agentEndpoint: 'http://localhost:3000/api/v1/webmcp/mcp',
+      auth: { apiKey: 'test' }
+    })
+    expect(generic.pageToolsMode).toBe('generic')
   })
 
   it('rejects remote plain HTTP endpoints', () => {

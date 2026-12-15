@@ -3,6 +3,40 @@ import { FixtureAgentTransport, PluginRuntime } from '@web-agent/plugin-core'
 import { HostBridge } from '@web-agent/plugin-host-bridge'
 
 describe('runtime UI integration', () => {
+  it('rejects UI adapter registration in generic mode', () => {
+    const runtime = new PluginRuntime({
+      config: {
+        tenantId: 'tenant-a',
+        appId: 'editor',
+        locale: 'en-US',
+        pageToolsMode: 'generic',
+        agentEndpoint: 'http://localhost:3000/api/v1/webmcp/mcp',
+        auth: { apiKey: 'test' },
+        limits: {
+          toolTimeoutMs: 30_000,
+          maxPatchBytes: 262_144,
+          maxMessageChars: 20_000
+        }
+      },
+      transport: new FixtureAgentTransport(),
+      hostBridge: new HostBridge({
+        limits: {
+          toolTimeoutMs: 30_000,
+          maxPatchBytes: 262_144,
+          maxMessageChars: 20_000
+        }
+      })
+    })
+
+    expect(() =>
+      runtime.registerUiAdapter({
+        id: 'article-editor',
+        listTargets: async () => [],
+        apply: async () => ({ success: true })
+      })
+    ).toThrow('pageToolsMode=generic')
+  })
+
   it('routes fixture Agent output into a registered host target', async () => {
     let title = 'Untitled'
     const bridge = new HostBridge({
@@ -34,6 +68,7 @@ describe('runtime UI integration', () => {
         tenantId: 'tenant-a',
         appId: 'editor',
         locale: 'en-US',
+        pageToolsMode: 'adapter',
         agentEndpoint: 'http://localhost:3000/api/v1/webmcp/mcp',
         auth: { apiKey: 'test' },
         limits: {

@@ -56,12 +56,17 @@ export type AuthConfig = {
   tokenProvider?: () => string | Promise<string>
 }
 
+export const pageToolsModeSchema = z.enum(['generic', 'adapter', 'hybrid'])
+
+export type PageToolsMode = z.infer<typeof pageToolsModeSchema>
+
 export const pluginConfigSchema = z.object({
   tenantId: textIdentifierSchema,
   appId: textIdentifierSchema,
   locale: z.string().min(2).max(35).default('zh-CN'),
   agentEndpoint: endpointSchema,
   manifestEndpoint: endpointSchema.optional(),
+  pageToolsMode: pageToolsModeSchema.default('hybrid'),
   limits: pluginLimitsSchema.default({
     toolTimeoutMs: 30_000,
     maxPatchBytes: 262_144,
@@ -212,6 +217,7 @@ export type AgentConnectConfig = {
   appId: string
   endpoint: string
   locale: string
+  pageToolsMode?: PageToolsMode
   credential?: string
   capabilityVersion?: string
   mcpServers?: RemoteMcpServer[]

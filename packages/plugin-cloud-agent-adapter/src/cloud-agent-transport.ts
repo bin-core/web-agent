@@ -31,6 +31,7 @@ export class CloudAgentTransport implements AgentTransport {
     this.bffToken = config.credential
     this.bridge = new OpenTinyPageBridge({
       endpoint: config.endpoint,
+      genericPageTool: config.pageToolsMode !== 'adapter',
       ...(this.options.webAgentToken ? { token: this.options.webAgentToken } : {})
     })
     this.bridge.updateLocalTools(this.pendingTools)
@@ -39,7 +40,9 @@ export class CloudAgentTransport implements AgentTransport {
       this.pageSessionId = await this.bridge.connect()
       const response = await this.request(
         `/sessions/${encodeURIComponent(this.pageSessionId)}/prepare`,
-        { method: 'POST' }
+        {
+          method: 'POST'
+        }
       )
       if (!response.ok) {
         throw new Error(await responseError(response, 'Cloud Agent Session 准备失败'))

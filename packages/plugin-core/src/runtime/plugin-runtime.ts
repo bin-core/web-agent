@@ -71,11 +71,13 @@ export class PluginRuntime {
       this.handleTransportEvent(event)
     )
 
-    const uiTools = createUiTools({
-      hostBridge: this.options.hostBridge,
-      maxPatchBytes: this.config.limits.maxPatchBytes
-    })
-    for (const tool of uiTools) this.tools.register(tool)
+    if (this.config.pageToolsMode !== 'generic') {
+      const uiTools = createUiTools({
+        hostBridge: this.options.hostBridge,
+        maxPatchBytes: this.config.limits.maxPatchBytes
+      })
+      for (const tool of uiTools) this.tools.register(tool)
+    }
 
     let capability: CapabilitySnapshot = {
       version: 'none',
@@ -101,6 +103,7 @@ export class PluginRuntime {
         appId: this.config.appId,
         endpoint: this.config.agentEndpoint,
         locale: this.config.locale,
+        pageToolsMode: this.config.pageToolsMode,
         ...(credential ? { credential } : {}),
         capabilityVersion: capability.version,
         mcpServers: capability.mcpServers
@@ -150,6 +153,11 @@ export class PluginRuntime {
   }
 
   registerUiAdapter(adapter: UiAdapter): () => void {
+    if (this.config.pageToolsMode === 'generic') {
+      throw new Error(
+        '当前 pageToolsMode=generic，ui.list_targets/ui.apply_patch 未启用。请改用 adapter 或 hybrid 模式。'
+      )
+    }
     return this.options.hostBridge.registerAdapter(adapter)
   }
 

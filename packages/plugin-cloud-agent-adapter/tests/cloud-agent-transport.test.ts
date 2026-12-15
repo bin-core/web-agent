@@ -3,6 +3,7 @@ import type { AgentTransportEvent } from '@web-agent/plugin-contracts'
 import { CloudAgentTransport } from '../src'
 
 const bridgeMocks = vi.hoisted(() => ({
+  options: undefined as unknown,
   connect: vi.fn(async () => 'page-session-1'),
   close: vi.fn(async () => undefined),
   updateLocalTools: vi.fn()
@@ -10,6 +11,9 @@ const bridgeMocks = vi.hoisted(() => ({
 
 vi.mock('@web-agent/plugin-opentiny-adapter', () => ({
   OpenTinyPageBridge: class {
+    constructor(options: unknown) {
+      bridgeMocks.options = options
+    }
     connect = bridgeMocks.connect
     close = bridgeMocks.close
     updateLocalTools = bridgeMocks.updateLocalTools
@@ -23,7 +27,8 @@ describe('CloudAgentTransport', () => {
 
   it('prepares the BFF session and streams normalized chat events', async () => {
     const encoder = new TextEncoder()
-    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+    const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      void init
       const url = String(input)
       if (url.endsWith('/prepare')) {
         return Response.json({ sessionId: 'cloud-session-1' })
@@ -69,6 +74,16 @@ describe('CloudAgentTransport', () => {
       'http://localhost:8245/api/v1/agent/sessions/page-session-1/prepare',
       expect.objectContaining({ method: 'POST' })
     )
+    expect(bridgeMocks.options).toEqual(
+      expect.objectContaining({
+        genericPageTool: true
+      })
+    )
+    const prepareCall = fetchMock.mock.calls.find(([input]) =>
+      String(input).endsWith('/prepare')
+    )
+    const prepareInit = prepareCall?.[1] as RequestInit | undefined
+    expect(prepareInit?.body).toBeUndefined()
     expect(events).toContainEqual({
       type: 'assistant.delta',
       runId: 'run-1',

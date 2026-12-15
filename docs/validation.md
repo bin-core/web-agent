@@ -1,6 +1,6 @@
 # Validation Record
 
-**Date**: 2026-12-14
+**Date**: 2026-12-15
 
 ## Automated Gates
 
@@ -9,13 +9,13 @@
 - Prettier formatting check
 - ESLint with zero warnings
 - Strict TypeScript check
-- 9 Vitest files, 22 tests
+- 11 Vitest files, 27 tests
 - Workspace builds
 
 ## Build Artifacts
 
-- ESM: `packages/plugin/dist/web-agent-plugin.js` — 866.29 kB, 220.97 kB gzip
-- UMD: `packages/plugin/dist/web-agent-plugin.umd.js` — 665.43 kB, 197.36 kB gzip
+- ESM: `packages/plugin/dist/web-agent-plugin.js` — 1305.71 kB, 325.88 kB gzip
+- UMD: `packages/plugin/dist/web-agent-plugin.umd.js` — 1041.91 kB, 288.97 kB gzip
 - Playground: `apps/playground/dist/`
 
 The UMD bundle was executed in jsdom and verified to:
@@ -40,15 +40,32 @@ The UMD bundle was executed in jsdom and verified to:
 - Real self-developed Cloud Agent API E2E: tenant creation, Agent/Environment/
   Session creation, task execution, Browser/Write tools, artifact download, and
   session continuation.
-- Real BFF E2E: page-specific Agent/Session preparation and streamed response
-  from `/api/v1/agent/chat/stream`.
+- Real BFF E2E: fixed-Agent Session preparation, `page_session_id` metadata,
+  Session reuse, Session-only archive, and streamed response from
+  `/api/v1/agent/chat/stream`.
 - Self-hosted WebAgent E2E: local OpenTiny WebMcpClient obtained a page session
   and the full own-WebAgent/own-Cloud-Agent chat chain returned successfully.
 - Assistant-stream E2E: Cloud Agent emitted multiple `text-delta` events before
   the final message, and the BFF forwarded them as incremental SSE deltas.
+- Session-bound MCP resolver: `{{session.metadata.page_session_id}}` was safely
+  expanded into the MCP query URL and unresolved templates were rejected.
+- Local Cloud Agent integration: the fixed Agent kept its version/identity, the
+  BFF created a Cloud Session with `page_session_id`, Agent count stayed
+  unchanged, and closing the page archived only the Session.
+- Two-page concurrent browser E2E: two headless Chrome pages each obtained a
+  different OpenTiny `sessionId`; Cloud Agent created independent remoter MCP
+  sessions mapped to those IDs, and the prompts wrote `西湖甲页` and `西湖乙页`
+  to their own page without cross-page updates.
+- Hybrid mode E2E (default): `page-agent-tool`, `ui.apply_patch`, and
+  `ui.list_targets` were all exposed.
+- Generic page-tool E2E: only `page-agent-tool` was exposed.
+  `browserState` found the article title and body fields and `fill` updated both.
+- Adapter mode E2E: only `ui.apply_patch` and `ui.list_targets` were exposed.
 
 ## Pending Production Integration
 
+- Sync the Cloud Agent `session_binding` capability to every deployment target
+  before pointing the BFF at that environment.
 - Validate an authenticated private WebAgent endpoint if its deployment enables
   bearer authentication.
 - Run browser E2E fixtures for actual Vue, React, and Angular hosts.

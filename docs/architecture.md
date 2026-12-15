@@ -4,7 +4,7 @@
 
 ```text
 Host application
-  ├── UI adapters and target catalog
+  ├── optional semantic UI adapters
   ├── plugin BFF token
   └── lifecycle and events
           │
@@ -22,11 +22,13 @@ Cloud Agent BFF (NestJS)
   ├── Cloud Agent bearer token
   ├── REST and SSE client
   ├── Agent + Environment + Session
+  ├── page_session_id metadata
   └── Cloud-Agent-to-plugin SSE normalization
           │
 Self-developed Cloud Agent
   ├── model and Agent Loop
   ├── Skills and MCP Toolset
+  ├── Session-scoped MCP URL binding
   └── MCP tool decisions
           │
 Self-hosted WebAgent in NestJS BFF
@@ -37,6 +39,7 @@ Self-hosted WebAgent in NestJS BFF
           │
 OpenTiny WebMCP
   ├── initializeBuiltinWebMCP()
+  ├── registerPageAgentTool() in generic/hybrid mode
   ├── WebMcpClient
   └── document.modelContext
 ```
@@ -47,7 +50,13 @@ Cloud Agent owns model interaction, reasoning, Agent Loop, and tool selection. I
 not receive browser credentials from the plugin.
 
 The BFF owns the Cloud Agent token, direct REST client, Session creation,
-WebAgent MCP configuration, and Cloud Agent SSE normalization.
+`page_session_id` metadata, and Cloud Agent SSE normalization. MCP Server
+configuration is owned by the Cloud Agent Agent management backend. The BFF
+does not clone Agents or rewrite MCP URLs.
+
+The Cloud Agent owns the Session-scoped MCP connection. For WebAgent, the
+management backend stores one MCP template with
+`session_binding.query.sessionId = "{{session.metadata.page_session_id}}"`.
 
 The NestJS BFF owns the WebAgent MCP endpoint. It uses `@opentiny/agent`
 `useProxyHandles()` locally and routes MCP tools by page session ID. No external
@@ -56,20 +65,24 @@ WebAgent service is contacted.
 OpenTiny owns browser WebMCP initialization, WebMcpClient connectivity, local
 tool registration, and page-side execution.
 
-The self-developed plugin owns React UI, UI adapters, validated patch routing,
-tenant capability manifests, and browser lifecycle.
+The self-developed plugin owns React UI, page interaction mode, optional UI
+adapters, validated patch routing, tenant capability manifests, and browser
+lifecycle.
 
 ## Session Startup
 
 ```text
-1. Plugin registers ui.list_targets and ui.apply_patch locally.
+1. Plugin selects pageToolsMode. Default hybrid mode registers OpenTiny
+   page-agent-tool plus ui.list_targets and ui.apply_patch. Generic mode
+   registers only page-agent-tool; adapter mode registers only the ui tools.
 2. OpenTinyPageBridge connects WebMcpClient to WebAgent.
 3. WebAgent returns pageSessionId.
-4. Plugin calls BFF POST /sessions/{pageSessionId}/prepare.
-5. BFF creates a page-specific Cloud Agent and Session.
-6. The Cloud Agent receives mcp_servers:
+4. Plugin calls BFF POST /sessions/{pageSessionId}/prepare without routing
+   parameters in the body.
+5. BFF creates one Cloud Session from CLOUD_AGENT_AGENT_ID and writes
+   metadata.page_session_id = pageSessionId.
+6. Cloud Agent resolves session_binding for this Session:
    web_agent = WebAgent URL + ?sessionId={pageSessionId}
-7. The Cloud Agent receives an MCP Toolset for that server.
 ```
 
 ## Chat Flow
@@ -78,10 +91,10 @@ tenant capability manifests, and browser lifecycle.
 User message
   → plugin POST BFF /chat/stream
   → BFF sends user.message to the Cloud Agent
-  → Cloud Agent decides to call ui.list_targets/ui.apply_patch
+  → Cloud Agent calls page-agent-tool, or ui.list_targets/ui.apply_patch
   → Cloud Agent calls WebAgent through MCP
   → WebAgent forwards to OpenTiny WebMCP
-  → local tool executes Host UI Adapter
+  → generic tool operates DOM, or semantic tools execute a Host UI Adapter
   → MCP result returns to the Cloud Agent
   → BFF normalizes Cloud Agent SSE
   → plugin renders deltas and completion

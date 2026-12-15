@@ -13,9 +13,16 @@ export class WebAgentController {
 
   @Get('sse')
   async sse(@Req() request: Request, @Res() response: Response) {
-    const sessionId =
-      typeof request.query.sessionId === 'string' ? request.query.sessionId : undefined
+    const sessionId = this.resolveSession(request)
     if (sessionId) {
+      if (!this.webAgent.hasClient(sessionId)) {
+        response.status(404).json({
+          error: 'SESSION_NOT_FOUND',
+          message: `当前没有页面会话 sessionId=${sessionId}`
+        })
+        return
+      }
+      this.attachSession(request, sessionId)
       await this.webAgent.handles.handleSseInspector(
         request,
         response,
@@ -38,7 +45,16 @@ export class WebAgentController {
   @All('mcp')
   async mcp(@Req() request: Request, @Res() response: Response) {
     response.setHeader('X-MCP-Request-ID', crypto.randomUUID())
-    if (request.query.sessionId) {
+    const sessionId = this.resolveSession(request)
+    if (sessionId && !this.webAgent.hasClient(sessionId)) {
+      response.status(404).json({
+        error: 'SESSION_NOT_FOUND',
+        message: `当前没有页面会话 sessionId=${sessionId}`
+      })
+      return
+    }
+    if (sessionId) {
+      this.attachSession(request, sessionId)
       await this.webAgent.handles.handleStreamInspector(request, response)
     } else {
       await this.webAgent.handles.handleStreamRequest(request, response)
@@ -74,7 +90,7 @@ export class WebAgentController {
 
   @Get('reset')
   reset() {
-    return this.webAgent.handles.reset()
+    return this.webAgent.reset()
   }
 
   @Get('tools')
@@ -103,5 +119,20 @@ export class WebAgentController {
         type: entry.type
       }
     }
+  }
+
+  private resolveSession(request: Request): string | undefined {
+    if (typeof request.query.sessionId === 'string') {
+      return request.query.sessionId.trim() || undefined
+    }
+    return undefined
+  }
+
+  private attachSession(request: Request, sessionId: string): void {
+    Object.defineProperty(request, 'query', {
+      configurable: true,
+      value: { ...request.query, sessionId },
+      writable: true
+    })
   }
 }

@@ -18,6 +18,7 @@ BFF 负责 Cloud Agent Token、Agent、Environment、Session 和 WebAgent MCP �
 VITE_USE_FIXTURE=false
 VITE_WEB_AGENT_ENDPOINT=https://your-own-web-agent.example.com/api/v1/webmcp/mcp
 VITE_WEB_AGENT_TOKEN=
+VITE_PAGE_TOOLS_MODE=hybrid
 VITE_MANIFEST_ENDPOINT=http://localhost:8245/api/v1/plugin/manifests/current
 VITE_CLOUD_AGENT_BFF_BASE_URL=http://localhost:8245/api/v1/agent
 VITE_PLUGIN_BFF_TOKEN=development-bff-token
@@ -32,19 +33,20 @@ CLOUD_AGENT_AGENT_ID=
 CLOUD_AGENT_AGENT_VERSION=
 CLOUD_AGENT_ENVIRONMENT_ID=
 CLOUD_AGENT_VAULT_IDS=
-CLOUD_AGENT_MODEL=deepseek-v4.1-flash
-CLOUD_AGENT_SYSTEM=你是企业业务智能助手，通过 WebAgent 调用当前页面工具完成任务。
 CLOUD_AGENT_AUTO_APPROVE=true
 
 WEB_AGENT_URL=https://your-own-web-agent.example.com/api/v1/webmcp/mcp
 ```
 
-只有 `CLOUD_AGENT_TOKEN` 是必填。`CLOUD_AGENT_AGENT_ID` 和
-`CLOUD_AGENT_ENVIRONMENT_ID` 留空时，BFF 会分别创建默认基础 Agent 和
-Environment；如果已有稳定资源，建议填写现有 ID 以复用模型、System Prompt、
-Skills 和工具配置。
+`CLOUD_AGENT_TOKEN` 和 `CLOUD_AGENT_AGENT_ID` 是必填项。
+`CLOUD_AGENT_ENVIRONMENT_ID` 留空时，BFF 会创建一个页面工具专用 Environment。
+模型、System Prompt、Skills 和工具都在 Cloud Agent 管理后台的固定 Agent 上配置，
+BFF 不会再创建或克隆 Agent。
 
 `VITE_PLUGIN_BFF_TOKEN` 对应 BFF 的 `AGENT_SERVER_API_KEY`。
+
+配置 WebAgent 专用 Agent 时，建议将 `CLOUD_AGENT_AGENT_VERSION` 留空，让
+BFF 始终使用 Agent 的最新版本；固定版本会导致后续新增的 MCP 配置不可见。
 
 `VITE_WEB_AGENT_ENDPOINT` 和 `WEB_AGENT_URL` 必须指向你们自己部署的 WebAgent。
 当前 WebAgent 已实现在 NestJS BFF 中，对应路由：
@@ -65,10 +67,28 @@ Skills 和工具配置。
 VITE_WEB_AGENT_ENDPOINT=http://127.0.0.1:8245/api/v1/webmcp/mcp
 ```
 
-Cloud Agent 必须使用它能访问到的主机地址：
+Cloud Agent 管理后台只配置一个 MCP 模板，并通过 `session_binding` 从 Cloud
+Session metadata 动态写入当前页面的 `sessionId`：
 
-```dotenv
-WEB_AGENT_URL=http://YOUR_HOST_IP:8245/api/v1/webmcp/mcp
+```json
+{
+  "name": "web_agent",
+  "type": "http",
+  "url": "http://127.0.0.1:8245/api/v1/webmcp/mcp",
+  "session_binding": {
+    "query": {
+      "sessionId": "{{session.metadata.page_session_id}}"
+    }
+  },
+  "enabled": true
+}
+```
+
+Cloud Agent 部署在其他机器或容器中时，应使用稳定的内网域名或固定地址，
+不要使用会随 DHCP 变化的开发机 IP：
+
+```text
+http://YOUR_STABLE_INTERNAL_HOST:8245/api/v1/webmcp/mcp
 ```
 
 代码中不再提供第三方 WebAgent 默认地址。`VITE_WEB_AGENT_TOKEN` 是浏览器
@@ -106,9 +126,11 @@ pnpm dev
 1. OpenTiny 在页面注册 `ui.list_targets` 和 `ui.apply_patch`。
 2. `WebMcpClient` 连接 WebAgent，返回页面 `sessionId`。
 3. 插件请求 BFF `/sessions/{sessionId}/prepare`。
-4. BFF 创建页面专属 Cloud Agent 和 Session，并配置 WebAgent MCP URL。
+4. BFF 使用固定 Agent 创建 Cloud Session，并写入
+   `metadata.page_session_id=<页面 sessionId>`。
 5. 用户消息经由 BFF 发送给 Cloud Agent。
-6. Cloud Agent 通过 WebAgent 调用页面工具。
+6. Cloud Agent 为该 Session 解析 `session_binding`，再通过
+   `/api/v1/webmcp/mcp?sessionId=<页面 sessionId>` 调用 WebAgent。
 7. BFF 把 Cloud Agent 事件转换后通过 SSE 返回插件。
 
 `CLOUD_AGENT_TOKEN` 不得出现在任何 `VITE_*` 变量中。

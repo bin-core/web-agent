@@ -1,13 +1,8 @@
 import { Injectable } from '@nestjs/common'
+import { CloudAgentClient } from '../cloud-agent/cloud-agent-client.js'
 import {
-  CloudAgentApiError,
-  CloudAgentClient
-} from '../cloud-agent/cloud-agent-client.js'
-import {
-  buildWebAgentMcpUrl,
   isCloudAgentConfigured,
   type AgentServerConfig,
-  type RemoteMcpConfig,
   loadServerConfig
 } from '../config/server-config.js'
 
@@ -17,16 +12,6 @@ export type StreamAgentRequest = {
   tenantId?: string
   appId?: string
   locale?: string
-}
-
-type CloudAgentRecord = {
-  id: string
-  version?: number
-  model?: string
-  system?: string
-  tools?: unknown[]
-  skills?: unknown[]
-  mcp_servers?: unknown[]
 }
 
 type CloudSession = {
@@ -43,7 +28,6 @@ type CloudSession = {
 }
 
 type Binding = {
-  agentId: string
   sessionId: string
 }
 
@@ -64,7 +48,8 @@ export class AgentService {
       cloudAgentId: this.config.cloudAgent.agentId ?? null,
       cloudAgentVersion: this.config.cloudAgent.agentVersion ?? null,
       environmentId: this.config.cloudAgent.environmentId ?? null,
-      webAgentEndpoint: this.config.webAgent.url,
+      mcpBindingMode: 'session',
+      sessionIdMetadataKey: 'page_session_id',
       remoteMcpServerCount: this.config.remoteMcpServers.length
     }
   }
@@ -193,9 +178,6 @@ export class AgentService {
     await client
       .post(`/api/v1/cloud/sessions/${encodeURIComponent(binding.sessionId)}/archive`, {})
       .catch(() => undefined)
-    await client
-      .post(`/api/v1/cloud/agents/${encodeURIComponent(binding.agentId)}/archive`, {})
-      .catch(() => undefined)
   }
 
   private getOrCreateBinding(pageSessionId: string): Promise<Binding> {
@@ -212,20 +194,15 @@ export class AgentService {
 
   private async createBinding(pageSessionId: string): Promise<Binding> {
     const client = this.requireClient()
-    const baseAgent = await this.loadBaseAgent()
+    const agentId = this.config.cloudAgent.agentId
+    if (!agentId) throw new Error('Cloud Agent 未配置 CLOUD_AGENT_AGENT_ID')
     const environmentId = await this.getOrCreateEnvironment()
-    const webAgentUrl = buildWebAgentMcpUrl(this.config.webAgent.url, pageSessionId)
-    const agent = await client.post<CloudAgentRecord>(
-      '/api/v1/cloud/agents',
-      this.buildDerivedAgentPayload(baseAgent, webAgentUrl, pageSessionId),
-      { idempotencyKey: `web-agent-agent-${pageSessionId}` }
-    )
     const session = await client.post<CloudSession>(
       '/api/v1/cloud/sessions',
       {
         agent: {
-          id: agent.id,
-          version: agent.version ?? 'latest'
+          id: agentId,
+          version: this.config.cloudAgent.agentVersion ?? 'latest'
         },
         environment_id: environmentId,
         title: `WebAgent 页面 ${pageSessionId.slice(-12)}`,
@@ -242,29 +219,7 @@ export class AgentService {
 
     const sessionId = session.id ?? session.session_id
     if (!sessionId) throw new Error('Cloud Agent 创建 Session 后未返回 id')
-    return { agentId: agent.id, sessionId }
-  }
-
-  private async loadBaseAgent(): Promise<CloudAgentRecord | undefined> {
-    const client = this.requireClient()
-    const id = this.config.cloudAgent.agentId
-    if (!id) return undefined
-
-    const version = this.config.cloudAgent.agentVersion
-    try {
-      return await client.get<CloudAgentRecord>(
-        `/api/v1/cloud/agents/${encodeURIComponent(id)}${
-          version ? `?version=${version}` : ''
-        }`
-      )
-    } catch (error) {
-      if (error instanceof CloudAgentApiError && error.status === 404) {
-        throw new Error(`配置的 CLOUD_AGENT_AGENT_ID 不存在：${id}`, {
-          cause: error
-        })
-      }
-      throw error
-    }
+    return { sessionId }
   }
 
   private getOrCreateEnvironment(): Promise<string> {
@@ -293,72 +248,6 @@ export class AgentService {
         throw error
       })
     return this.environmentPromise
-  }
-
-  private buildDerivedAgentPayload(
-    base: CloudAgentRecord | undefined,
-    webAgentUrl: string,
-    pageSessionId: string
-  ) {
-    const tools = Array.isArray(base?.tools) ? [...base.tools] : []
-    const mcpServers = Array.isArray(base?.mcp_servers) ? [...base.mcp_servers] : []
-
-    return {
-      name: `web-agent-${pageSessionId.slice(-12)}`,
-      model: base?.model ?? this.config.cloudAgent.model,
-      system: base?.system ?? this.config.cloudAgent.system,
-      description: '由 Web Agent 插件自动创建，用于代理当前页面工具',
-      tools: [
-        ...tools.filter(
-          (tool) =>
-            !(
-              tool &&
-              typeof tool === 'object' &&
-              (tool as { type?: string }).type === 'mcp_toolset' &&
-              (tool as { mcp_server_name?: string }).mcp_server_name === 'web_agent'
-            )
-        ),
-        {
-          type: 'mcp_toolset',
-          mcp_server_name: 'web_agent',
-          default_config: {
-            enabled: true,
-            permission_policy: { type: 'always_allow' }
-          },
-          configs: [
-            {
-              name: 'ui.list_targets',
-              permission_policy: { type: 'always_allow' }
-            },
-            {
-              name: 'ui.apply_patch',
-              permission_policy: { type: 'always_allow' }
-            }
-          ]
-        }
-      ],
-      skills: base?.skills ?? [],
-      mcp_servers: [
-        {
-          name: 'web_agent',
-          type: 'url',
-          url: webAgentUrl
-        },
-        ...mcpServers.filter(
-          (server) =>
-            !(
-              server &&
-              typeof server === 'object' &&
-              (server as { name?: string }).name === 'web_agent'
-            )
-        ),
-        ...this.config.remoteMcpServers.map((server) => toMcpServer(server))
-      ],
-      metadata: {
-        source: 'web-agent-plugin',
-        page_session_id: pageSessionId
-      }
-    }
   }
 
   private async resolvePendingTools(sessionId: string): Promise<void> {
@@ -408,7 +297,9 @@ export class AgentService {
 
   private assertConfigured(): void {
     if (!this.isConfigured()) {
-      throw new Error('Cloud Agent 未配置，请设置 CLOUD_AGENT_TOKEN')
+      throw new Error(
+        'Cloud Agent 未配置，请设置 CLOUD_AGENT_TOKEN 和 CLOUD_AGENT_AGENT_ID'
+      )
     }
   }
 }
@@ -446,12 +337,4 @@ function extractAssistantDelta(event: CloudEvent): string {
   if (event.type !== 'assistant-stream') return ''
   const chunk = event.frame?.chunk
   return chunk?.type === 'text-delta' && typeof chunk.text === 'string' ? chunk.text : ''
-}
-
-function toMcpServer(server: RemoteMcpConfig) {
-  return {
-    name: server.id,
-    type: 'url' as const,
-    url: server.url
-  }
 }

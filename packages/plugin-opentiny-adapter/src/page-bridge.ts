@@ -1,9 +1,11 @@
 import type { LocalToolDefinition, LocalToolResult } from '@web-agent/plugin-contracts'
 import { initializeBuiltinWebMCP, WebMcpClient } from '@opentiny/next-sdk/core'
+import { registerPageAgentTool } from '@opentiny/next-sdk/dist/runtime.es.js'
 
 export type OpenTinyPageBridgeOptions = {
   endpoint: string
   token?: string
+  genericPageTool?: boolean
 }
 
 export class OpenTinyPageBridge {
@@ -11,6 +13,7 @@ export class OpenTinyPageBridge {
   private readonly registrations = new Map<string, AbortController>()
   private definitions: LocalToolDefinition[] = []
   private connected = false
+  private genericToolController: AbortController | undefined
 
   constructor(private readonly options: OpenTinyPageBridgeOptions) {}
 
@@ -20,6 +23,14 @@ export class OpenTinyPageBridge {
     }
 
     initializeBuiltinWebMCP()
+    if (this.options.genericPageTool !== false) {
+      registerPageAgentTool({
+        enableExecuteJavascript: false
+      })
+      this.genericToolController = (
+        window as Window & { __pageAgentToolAbortController?: AbortController }
+      ).__pageAgentToolAbortController
+    }
     this.registerTools()
 
     const result = await this.client.connect({
@@ -39,6 +50,8 @@ export class OpenTinyPageBridge {
 
   async close(): Promise<void> {
     this.connected = false
+    this.genericToolController?.abort()
+    this.genericToolController = undefined
     for (const controller of this.registrations.values()) controller.abort()
     this.registrations.clear()
     await this.client.close()

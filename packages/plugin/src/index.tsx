@@ -1,6 +1,7 @@
 import type {
   AuthConfig,
   LocalToolDefinition,
+  PageToolsMode,
   PluginConfig,
   PluginEvent,
   PluginEventType,
@@ -26,9 +27,13 @@ import uiStyles from '../../plugin-ui-react/src/styles.css?inline'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 
-export type WebAgentPluginConfig = Omit<PluginConfig, 'auth' | 'limits'> & {
+export type WebAgentPluginConfig = Omit<
+  PluginConfig,
+  'auth' | 'limits' | 'pageToolsMode'
+> & {
   auth: AuthConfig
   limits?: PluginLimits
+  pageToolsMode?: PageToolsMode
   title?: string
   mountElement?: HTMLElement
   transport?: AgentTransport

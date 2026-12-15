@@ -85,6 +85,12 @@ export class AgentController {
   @Post('sessions/:sessionId/prepare')
   async prepareSession(@Param('sessionId') sessionId: string, @Req() request: Request) {
     this.assertAuthorized(request)
+    if (!sessionId.trim()) {
+      throw new BadRequestException('sessionId 不能为空')
+    }
+    if (sessionId.length > 256) {
+      throw new BadRequestException('sessionId 不能超过 256 个字符')
+    }
     try {
       const cloudAgentSessionId = await this.agentService.preparePageSession(sessionId)
       return { sessionId: cloudAgentSessionId }

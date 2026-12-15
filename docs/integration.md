@@ -1,11 +1,16 @@
 # Integration Guide
 
+This is the short overview. For a complete third-party guide with UMD usage,
+framework examples, Cloud Agent configuration, and troubleshooting, see
+[第三方页面接入指南](third-party-integration.md).
+
 ## 1. Initialize
 
 ```ts
 const plugin = WebAgentPlugin.init({
   tenantId: 'tenant-a',
   appId: 'your-application',
+  pageToolsMode: 'adapter',
   agentEndpoint: 'https://web-agent.example.com/api/v1/webmcp/mcp',
   locale: 'zh-CN',
   auth: {

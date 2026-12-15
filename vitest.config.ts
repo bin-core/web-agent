@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config'
+import { fileURLToPath } from 'node:url'
 
 export default defineConfig({
   test: {
@@ -12,6 +13,12 @@ export default defineConfig({
   },
   resolve: {
     alias: {
+      '@opentiny/next-sdk/dist/runtime.es.js': fileURLToPath(
+        new URL(
+          './packages/plugin-opentiny-adapter/node_modules/@opentiny/next-sdk/dist/runtime.es.js',
+          import.meta.url
+        )
+      ),
       '@web-agent/plugin-contracts': new URL(
         './packages/plugin-contracts/src/index.ts',
         import.meta.url

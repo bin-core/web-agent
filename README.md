@@ -14,6 +14,8 @@ React conversation surface and UI adapter system.
 - OpenTiny `initializeBuiltinWebMCP()` and `WebMcpClient` integration.
 - Self-developed Cloud Agent reasoning through a server-side NestJS BFF.
 - Self-hosted WebAgent MCP routing inside the same NestJS BFF.
+- Session-scoped Cloud Agent to WebAgent MCP binding using OpenTiny page
+  `sessionId` and Cloud Session metadata.
 - Single-instance plugin lifecycle with deterministic teardown.
 - Host-registered credentials using an API key or token provider.
 - Host UI adapters with semantic target discovery.
@@ -56,6 +58,7 @@ The playground opens at the URL printed by Vite. Try:
   const plugin = WebAgentPlugin.init({
     tenantId: 'tenant-a',
     appId: 'article-editor',
+    pageToolsMode: 'adapter',
     agentEndpoint: 'https://web-agent.example.com/api/v1/webmcp/mcp',
     auth: {
       tokenProvider: () => yourPluginBffToken()
@@ -106,3 +109,9 @@ WebAgent endpoint is used.
 
 See [architecture](docs/architecture.md), [security](docs/security.md), and
 [integration](docs/integration.md).
+
+For a complete guide aimed at integrating the UMD bundle into a third-party
+page, see [第三方页面接入指南](docs/third-party-integration.md).
+
+For the production multi-user MCP binding design, see
+[多用户 WebAgent MCP 绑定设计](docs/multi-user-mcp-design.md).
