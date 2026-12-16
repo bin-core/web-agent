@@ -40,6 +40,24 @@ describe('plugin contracts', () => {
     ).toThrow()
   })
 
+  it('accepts private-network plain HTTP endpoints for intranet deployments', () => {
+    for (const endpoint of [
+      'http://127.0.0.1:8245/api/v1/webmcp/mcp',
+      'http://127.0.0.1:8245/api/v1/webmcp/mcp',
+      'http://127.0.0.1:8245/api/v1/webmcp/mcp'
+    ]) {
+      expect(() =>
+        pluginConfigSchema.parse({
+          tenantId: 'tenant-a',
+          appId: 'editor',
+          agentEndpoint: endpoint,
+          manifestEndpoint: endpoint.replace('/webmcp/mcp', '/manifest'),
+          auth: { apiKey: 'test' }
+        })
+      ).not.toThrow()
+    }
+  })
+
   it('validates manifest policy', () => {
     const manifest = capabilityManifestSchema.parse({
       schemaVersion: '1',

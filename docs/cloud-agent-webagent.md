@@ -2,81 +2,27 @@
 
 ## 职责划分
 
-- Cloud Agent：模型推理、Agent Loop、Skills、MCP 工具选择与执行。
-- WebAgent：管理浏览器页面连接，把当前 Cloud Session 的 MCP 请求转发到对应页面。
-- OpenTiny WebMCP：初始化页面工具、连接 WebAgent，并提供通用页面工具或 UI Adapter。
-- 插件：悬浮对话界面、页面工具模式、业务 Adapter、BFF 通信。
-- BFF：保存 Cloud Agent Token、创建与关闭 Cloud Session、转发并格式化 SSE。
+- Cloud Agent：模型推理、Agent Loop、Session 快照、MCP 工具执行。
+- WebAgent：管理浏览器页面连接，把 MCP 请求转发到对应页面。
+- OpenTiny WebMCP：注册页面工具，建立浏览器与 WebAgent 的连接。
+- 插件：悬浮对话界面、页面工具模式、业务 Adapter。
+- BFF：创建 Cloud Session，并为当前 Session 写入具体的 WebAgent MCP 配置。
 
-## Cloud Agent 管理后台配置
+## Cloud Agent 配置
 
-Cloud Agent 后台只配置一个固定 Agent，不需要为每个用户单独配置。
+Cloud Agent 管理后台只维护一个基础 Agent：
 
-### MCP Server
+- 模型和系统提示词
+- Skills
+- 其他 MCP Server
+- 其他工具权限
 
-```json
-{
-  "name": "web_agent",
-  "type": "http",
-  "url": "http://127.0.0.1:8245/api/v1/webmcp/mcp",
-  "session_binding": {
-    "query": {
-      "sessionId": "{{session.metadata.page_session_id}}"
-    }
-  },
-  "enabled": true
-}
-```
+管理员不需要配置 `session_binding`，也不需要为每个用户复制 Agent。
 
-`session_binding` 由 Cloud Agent 在建立每个 Session 的 MCP Client 时解析。
-实际连接地址会变成：
+BFF 的 `CLOUD_AGENT_AGENT_ID` 指向这个基础 Agent。
 
-```text
-http://127.0.0.1:8245/api/v1/webmcp/mcp?sessionId=<当前页面 sessionId>
-```
-
-管理后台不能写：
-
-```text
-?clientKey=web-agent
-?sessionId=某一个固定页面的 sessionId
-```
-
-### MCP 工具权限
-
-按页面工具模式配置所需的 `mcp_toolset`。默认 `hybrid` 模式需要：
-
-```json
-{
-  "type": "mcp_toolset",
-  "mcp_server_name": "web_agent",
-  "configs": [
-    {
-      "name": "page-agent-tool",
-      "enabled": true,
-      "permission_policy": { "type": "always_allow" }
-    },
-    {
-      "name": "ui.list_targets",
-      "enabled": true,
-      "permission_policy": { "type": "always_allow" }
-    },
-    {
-      "name": "ui.apply_patch",
-      "enabled": true,
-      "permission_policy": { "type": "always_allow" }
-    }
-  ]
-}
-```
-
-如果页面只用通用工具，保留 `page-agent-tool`；只用业务 Adapter，保留两个
-`ui.*` 工具。
-
-BFF 的 `CLOUD_AGENT_AGENT_ID` 指向上面的 Agent。BFF 只创建 Cloud Session，
-不会读取、克隆或改写该 Agent 的 MCP 配置。
-
-`CLOUD_AGENT_AGENT_VERSION` 建议留空，让 BFF 始终使用 Agent 最新版本。
+`CLOUD_AGENT_AGENT_VERSION` 留空时，BFF 会读取 Agent 最新版本，并在创建 Session
+时固定该数字版本，避免读取配置和创建 Session 之间发生版本漂移。
 
 ## 页面连接流程
 
@@ -88,40 +34,128 @@ BFF 的 `CLOUD_AGENT_AGENT_ID` 指向上面的 Agent。BFF 只创建 Cloud Sessi
    POST /api/v1/agent/sessions/{pageSessionId}/prepare
    ```
 
-4. BFF 用固定 Agent 创建 Cloud Session，并写入：
+4. BFF 读取固定 Agent 配置，并创建 Cloud Session：
 
    ```json
    {
+     "agent": {
+       "id": "agent_xxx",
+       "type": "agent",
+       "version": 12
+     },
+     "environment_id": "env_dev",
      "metadata": {
-       "page_session_id": "page-xxx"
+       "page_session_id": "page-xxx",
+       "source": "web-agent-plugin"
      }
    }
    ```
 
-5. Cloud Agent 为该 Session 创建独立 MCP 连接。
-6. `session_binding` 把 `page_session_id` 填入 MCP 地址的 `sessionId` 参数。
-7. WebAgent 按 `sessionId` 找到页面，转发 `tools/list` 和 `tools/call`。
+5. BFF 构造当前 Session 专用的完整 `mcp_servers` 和 `tools`。
+6. BFF 更新当前 Session：
 
-页面刷新后，OpenTiny 会生成新的页面 `sessionId`，插件会创建新的 Cloud Session
-和新的 MCP 连接。旧连接由 BFF 在页面关闭或刷新时归档。
+   ```text
+   POST /api/v1/cloud/sessions/{cloudSessionId}
+   ```
+
+   ```json
+   {
+     "agent": {
+       "mcp_servers": [
+         {
+           "name": "web_agent",
+           "type": "http",
+           "url": "http://127.0.0.1:8245/api/v1/webmcp/mcp?sessionId=page-xxx",
+           "enabled": true
+         }
+       ],
+       "tools": [
+         {
+           "type": "mcp_toolset",
+           "mcp_server_name": "web_agent",
+           "configs": [
+             {
+               "name": "page-agent-tool",
+               "enabled": true,
+               "permission_policy": { "type": "always_allow" }
+             },
+             {
+               "name": "ui.list_targets",
+               "enabled": true,
+               "permission_policy": { "type": "always_allow" }
+             },
+             {
+               "name": "ui.apply_patch",
+               "enabled": true,
+               "permission_policy": { "type": "always_allow" }
+             }
+           ]
+         }
+       ]
+     }
+   }
+   ```
+
+7. Cloud Agent 使用更新后的 Session 快照执行后续 turn。
+8. WebAgent 按 URL 中的 `sessionId` 找到页面并转发 MCP 请求。
+
+`mcp_servers` 和 `tools` 在 Session 更新接口中都是完整替换。BFF 会先读取基础
+Agent 配置，合并其他 MCP Server 和工具后再提交，避免覆盖已有能力。
+
+如果 Session 创建成功但配置更新失败，BFF 会立即归档该 Session。
 
 ## 多用户隔离
 
 ```text
-Cloud Session A -> MCP Client A -> /mcp?sessionId=page-A -> 浏览器页面 A
-Cloud Session B -> MCP Client B -> /mcp?sessionId=page-B -> 浏览器页面 B
+Cloud Session A
+  snapshot.mcp_servers.web_agent.url
+  = /api/v1/webmcp/mcp?sessionId=page-A
+
+Cloud Session B
+  snapshot.mcp_servers.web_agent.url
+  = /api/v1/webmcp/mcp?sessionId=page-B
 ```
 
-两个 Session 共用 Agent 模板和 MCP Server 配置，但连接地址不同。模型工具参数里
-没有 `sessionId`，因此模型不能把内容写到另一个页面。
+Cloud Agent 模板保持不变。每个 Session 只修改自己的运行配置快照。
+
+页面刷新后，OpenTiny 生成新的 `pageSessionId`。插件创建新的 Cloud Session，BFF
+将新页面 ID 写入新 Session 的 WebAgent MCP URL。页面关闭时归档对应 Cloud Session。
+
+## Cloud Agent 接口要求
+
+平台需要支持：
+
+```text
+POST /api/v1/cloud/sessions/{session_id}
+```
+
+请求体中的 `agent` 至少支持：
+
+```json
+{
+  "agent": {
+    "mcp_servers": [],
+    "tools": []
+  }
+}
+```
+
+语义与 Qoder Cloud Agents 一致：
+
+- 省略的 Agent 字段保持不变。
+- `mcp_servers` 和 `tools` 完整替换。
+- 不接受 `agent.id`、`agent.version`、`agent.metadata`。
+- 更新只写入当前 Session 快照，不修改源 Agent。
+- 后续 turn 使用新快照。
+- Session 归档或终止后拒绝动态更新。
 
 ## 网络要求
 
-管理后台中的 WebAgent 地址必须是 Cloud Agent 服务端可访问的地址：
+`WEB_AGENT_URL` 必须是 Cloud Agent 服务端可访问的地址：
 
-- Cloud Agent 与 WebAgent 同机：可用 `127.0.0.1`
-- 分开部署：使用稳定内网域名或固定内网地址
-- 不要使用会随 DHCP 变化的开发机地址
+- 同机部署可用 `127.0.0.1`
+- 分开部署使用稳定内网域名或固定内网地址
+- 不要使用 DHCP 地址
 
 ## BFF 环境变量
 
@@ -133,36 +167,37 @@ CLOUD_AGENT_AGENT_ID=
 CLOUD_AGENT_AGENT_VERSION=
 CLOUD_AGENT_ENVIRONMENT_ID=
 CLOUD_AGENT_AUTO_APPROVE=true
+WEB_AGENT_URL=http://127.0.0.1:8245/api/v1/webmcp/mcp
 ```
 
-`WEB_AGENT_URL` 只用于生成浏览器能力清单，不再作为 Cloud Agent 的动态 MCP 路由
-配置，也不能带 `clientKey`。
+`WEB_AGENT_URL` 是 BFF 构造 Session 级 MCP URL 的基础地址。不要在其中写固定
+`sessionId` 或 `clientKey`。
 
 ## 常见错误
 
 ### `SESSION_NOT_FOUND`
 
-Cloud Agent 已经连接 WebAgent，但 WebAgent 当前没有对应浏览器页面。检查：
+Cloud Agent 已经连接 WebAgent，但 WebAgent 中没有对应浏览器页面。检查：
 
-- 浏览器插件是否已完成初始化
-- Cloud Session 的 `metadata.page_session_id` 是否与页面一致
-- 页面是否刷新或关闭导致旧 `sessionId` 已失效
-- Cloud Agent 与 BFF 是否指向同一个 WebAgent 实例
+- 页面插件是否完成初始化
+- Cloud Session 是否已经应用 BFF 的 MCP 更新
+- 更新后的 URL 是否包含当前页面的 `sessionId`
+- 页面是否刷新或关闭
+- Cloud Agent 和 BFF 是否指向同一个 WebAgent 实例
 
-### MCP 连接 URL 没有 `sessionId`
+### Cloud Session 更新失败
 
-说明 Cloud Agent 版本还不支持 `session_binding`，或者 Agent 管理配置中没有配置
-`session_binding.query`。仅改 BFF 无法解决这个问题。
+检查 Cloud Agent 是否已实现 `POST /api/v1/cloud/sessions/{id}` 的
+`agent.mcp_servers` 和 `agent.tools` 更新能力。当前 Cloud Agent 如果不支持该字段，
+会返回 400，BFF 会归档新建的 Session 并报告配置更新失败。
 
 ### MCP 工具不可见
 
-先检查 Agent 是否配置了对应的 `mcp_toolset`，再检查 Cloud Agent 是否能访问 MCP
-基础地址。对于带 `session_binding` 的 Server，Agent 级连接测试返回的是配置校验
-结果（`verification: "config"`），不能验证某个具体页面的工具列表；真实连接、
-工具发现和调用应从 Cloud Session 验证。
+检查当前 Session 快照中的 `tools` 是否包含 `mcp_toolset`，并确认
+`mcp_server_name` 与 `mcp_servers[].name` 一致。
 
 ## 流式响应
 
-BFF 会先订阅 Cloud Session 的 SSE，再发送 `user.message`，避免漏掉页面工具调用和
-模型增量输出。回合在 `session.status_idle` 时结束；当
+BFF 先订阅 Cloud Session SSE，再发送 `user.message`，避免漏掉工具调用和模型增量
+输出。回合在 `session.status_idle` 时结束；当
 `CLOUD_AGENT_AUTO_APPROVE=true` 时，BFF 自动确认 `always_ask` 请求。

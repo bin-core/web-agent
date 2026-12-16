@@ -2,15 +2,45 @@ import { z } from 'zod'
 
 const textIdentifierSchema = z.string().trim().min(1).max(128)
 
+function isPrivateIpv4(hostname: string): boolean {
+  const parts = hostname.split('.').map(Number)
+  if (
+    parts.length !== 4 ||
+    parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)
+  ) {
+    return false
+  }
+  const [first, second] = parts
+  return (
+    first === 10 ||
+    first === 127 ||
+    (first === 172 && second !== undefined && second >= 16 && second <= 31) ||
+    (first === 192 && second === 168)
+  )
+}
+
+function isAllowedEndpoint(value: string): boolean {
+  if (value.startsWith('/')) return true
+  try {
+    const url = new URL(value)
+    if (url.protocol === 'https:') return true
+    if (url.protocol !== 'http:') return false
+    return (
+      url.hostname === 'localhost' ||
+      url.hostname === '[::1]' ||
+      isPrivateIpv4(url.hostname)
+    )
+  } catch {
+    return false
+  }
+}
+
 const endpointSchema = z
   .string()
   .min(1)
   .refine(
-    (value) =>
-      value.startsWith('/') ||
-      value.startsWith('https://') ||
-      /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(?:\/|$)/.test(value),
-    'Endpoint must use HTTPS or a local development HTTP origin'
+    isAllowedEndpoint,
+    'Endpoint must use HTTPS or a local/private-network HTTP origin'
   )
 
 export const jsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>
@@ -185,9 +215,24 @@ export type AgentSessionState =
 
 export type AgentMessage = {
   id: string
+  runId?: string
   role: 'user' | 'assistant' | 'system'
   content: string
   status?: 'streaming' | 'complete' | 'error'
+  process?: AgentProcessStep[]
+}
+
+export type AgentProcessStepKind = 'thinking' | 'status' | 'tool_call' | 'tool_result'
+
+export type AgentProcessStep = {
+  id: string
+  kind: AgentProcessStepKind
+  title: string
+  content?: string
+  input?: JsonValue
+  output?: string
+  isError?: boolean
+  createdAt: string
 }
 
 export type LocalToolResult = {
@@ -201,6 +246,7 @@ export type AgentTransportEvent =
   | { type: 'assistant.delta'; runId: string; delta: string }
   | { type: 'assistant.completed'; runId: string; content: string }
   | { type: 'status'; runId: string; message: string }
+  | { type: 'process'; runId: string; step: AgentProcessStep }
   | { type: 'run.failed'; runId: string; message: string }
   | {
       type: 'local-tool.call'

@@ -1,2 +1,6 @@
 export { FloatingWidget } from './floating-widget'
 export type { FloatingWidgetProps } from './floating-widget'
+export { MarkdownMessage } from './markdown-message'
+export type { MarkdownMessageProps } from './markdown-message'
+export { ProcessTimeline } from './process-timeline'
+export type { ProcessTimelineProps } from './process-timeline'

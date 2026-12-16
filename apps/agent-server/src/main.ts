@@ -1,13 +1,14 @@
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
 import { NestFactory } from '@nestjs/core'
+import { json, urlencoded } from 'express'
 import type { NextFunction, Request, Response } from 'express'
 import { AppModule } from './app.module.js'
 import { loadServerConfig } from './config/server-config.js'
 
 async function bootstrap(): Promise<void> {
   const config = loadServerConfig()
-  const app = await NestFactory.create(AppModule)
+  const app = await NestFactory.create(AppModule, { bodyParser: false })
   app.use((_request: Request, response: Response, next: NextFunction) => {
     response.setHeader('X-Request-ID', randomUUID())
     next()
@@ -34,6 +35,13 @@ async function bootstrap(): Promise<void> {
       'X-Processing-Start'
     ]
   })
+  const defaultJson = json({ limit: '1mb' })
+  const mcpJson = json({ limit: '5mb' })
+  app.use((request: Request, response: Response, next: NextFunction) => {
+    const parser = request.path.startsWith('/api/v1/webmcp/mcp') ? mcpJson : defaultJson
+    parser(request, response, next)
+  })
+  app.use(urlencoded({ extended: true, limit: '1mb' }))
   app.enableShutdownHooks()
   await app.listen(config.port, '0.0.0.0')
   console.log(`Agent Server running on http://localhost:${config.port}`)

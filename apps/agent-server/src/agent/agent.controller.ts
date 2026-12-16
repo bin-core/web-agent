@@ -62,7 +62,8 @@ export class AgentController {
         body,
         (delta) => writeEvent(response, 'delta', { text: delta }),
         (message) => writeEvent(response, 'status', { message }),
-        controller.signal
+        controller.signal,
+        (step) => writeEvent(response, 'process', step)
       )
       writeEvent(response, 'done', { content })
     } catch (error) {

@@ -1,5 +1,6 @@
 import type {
   AgentMessage,
+  AgentProcessStep,
   AgentSessionState,
   AgentTransportEvent,
   AuthConfig,
@@ -191,9 +192,11 @@ export class PluginRuntime {
     }
     const assistantMessage: AgentMessage = {
       id: createId('assistant'),
+      runId,
       role: 'assistant',
       content: '',
-      status: 'streaming'
+      status: 'streaming',
+      process: []
     }
     this.updateSnapshot({
       messages: [...this.snapshot.messages, userMessage, assistantMessage],
@@ -248,7 +251,18 @@ export class PluginRuntime {
       case 'status':
         this.updateSnapshot({ progressMessage: event.message })
         break
+      case 'process':
+        this.appendProcessStep(event.runId, event.step)
+        break
       case 'run.failed':
+        this.appendProcessStep(event.runId, {
+          id: createId('process'),
+          kind: 'status',
+          title: '执行失败',
+          content: event.message,
+          isError: true,
+          createdAt: new Date().toISOString()
+        })
         this.completeAssistant(event.runId, event.message, 'error')
         this.updateSnapshot({
           activeRunId: undefined,
@@ -274,6 +288,13 @@ export class PluginRuntime {
   private async executeLocalTool(
     event: Extract<AgentTransportEvent, { type: 'local-tool.call' }>
   ): Promise<void> {
+    this.appendProcessStep(event.runId, {
+      id: `local-tool-call-${event.callId}`,
+      kind: 'tool_call',
+      title: `调用工具：${event.name}`,
+      input: event.arguments,
+      createdAt: new Date().toISOString()
+    })
     this.emit(
       'tool',
       { phase: 'start', name: event.name, callId: event.callId },
@@ -284,6 +305,16 @@ export class PluginRuntime {
       event.arguments,
       this.config.limits.toolTimeoutMs
     )
+    this.appendProcessStep(event.runId, {
+      id: `local-tool-result-${event.callId}`,
+      kind: 'tool_result',
+      title: result.ok ? `工具完成：${event.name}` : `工具失败：${event.name}`,
+      ...(result.ok
+        ? { output: formatToolResult(result) }
+        : { output: result.error ?? '工具执行失败' }),
+      isError: !result.ok,
+      createdAt: new Date().toISOString()
+    })
     this.emit(
       'tool',
       { phase: 'complete', name: event.name, callId: event.callId, ok: result.ok },
@@ -304,7 +335,7 @@ export class PluginRuntime {
 
   private updateStreamingAssistant(runId: string, delta: string): void {
     const messages = [...this.snapshot.messages]
-    const index = findLastAssistantIndex(messages)
+    const index = findAssistantIndex(messages, runId)
     if (index < 0) return
     const current = messages[index]
     if (!current) return
@@ -322,13 +353,26 @@ export class PluginRuntime {
     status: 'complete' | 'error'
   ): void {
     const messages = [...this.snapshot.messages]
-    const index = findLastAssistantIndex(messages)
+    const index = findAssistantIndex(messages, runId)
     if (index >= 0) {
       const current = messages[index]
       if (current) messages[index] = { ...current, content, status }
     }
     this.updateSnapshot({ messages })
     this.emit('message', { role: 'assistant', content, status }, runId)
+  }
+
+  private appendProcessStep(runId: string, step: AgentProcessStep): void {
+    const messages = [...this.snapshot.messages]
+    const index = findAssistantIndex(messages, runId)
+    if (index < 0) return
+    const current = messages[index]
+    if (!current) return
+    messages[index] = {
+      ...current,
+      process: [...(current.process ?? []), step]
+    }
+    this.updateSnapshot({ messages })
   }
 
   private async resolveCredential(): Promise<string | undefined> {
@@ -374,6 +418,26 @@ function findLastAssistantIndex(messages: AgentMessage[]): number {
     if (messages[index]?.role === 'assistant') return index
   }
   return -1
+}
+
+function findAssistantIndex(messages: AgentMessage[], runId: string): number {
+  const index = messages.findIndex(
+    (message) => message.role === 'assistant' && message.runId === runId
+  )
+  return index >= 0 ? index : findLastAssistantIndex(messages)
+}
+
+function formatToolResult(result: {
+  ok: boolean
+  content?: unknown
+  error?: string
+}): string {
+  if (typeof result.content === 'string') return result.content
+  try {
+    return JSON.stringify(result.content ?? null)
+  } catch {
+    return String(result.content ?? '')
+  }
 }
 
 function createId(prefix: string): string {

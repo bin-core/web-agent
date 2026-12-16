@@ -5,11 +5,20 @@ const title = requiredElement<HTMLInputElement>('#article-title')
 const body = requiredElement<HTMLTextAreaElement>('#article-body')
 const cover = requiredElement<HTMLInputElement>('#article-cover')
 const coverPreview = requiredElement<HTMLImageElement>('#cover-preview')
+const coverPlaceholder = requiredElement<HTMLElement>('#cover-placeholder')
+const previewTitle = requiredElement<HTMLElement>('#preview-title')
+const previewBody = requiredElement<HTMLElement>('#preview-body')
+const bodyCount = requiredElement<HTMLElement>('#body-count')
 const runtimeStatus = requiredElement<HTMLElement>('#runtime-status')
 
 const useFixture = import.meta.env.VITE_USE_FIXTURE === 'true'
-const webAgentEndpoint = import.meta.env.VITE_WEB_AGENT_ENDPOINT?.trim()
+const configuredWebAgentEndpoint = import.meta.env.VITE_WEB_AGENT_ENDPOINT?.trim()
+const webAgentEndpoint = configuredWebAgentEndpoint
+  ? new URL(configuredWebAgentEndpoint, window.location.origin).toString()
+  : undefined
 const webAgentToken = import.meta.env.VITE_WEB_AGENT_TOKEN?.trim()
+const tenantId = import.meta.env.VITE_PLUGIN_TENANT_ID?.trim() || 'demo-tenant'
+const appId = import.meta.env.VITE_PLUGIN_APP_ID?.trim() || 'article-editor'
 const configuredPageToolsMode = import.meta.env.VITE_PAGE_TOOLS_MODE?.trim()
 const pageToolsMode =
   configuredPageToolsMode === 'adapter' || configuredPageToolsMode === 'hybrid'
@@ -26,6 +35,11 @@ const cloudAgentReady =
     (await checkCloudAgentRuntime(cloudAgentBffBaseUrl!, bffToken!)))
 const canInitialize = useFixture || Boolean(webAgentEndpoint && cloudAgentReady)
 
+syncPreview()
+title.addEventListener('input', syncPreview)
+body.addEventListener('input', syncPreview)
+cover.addEventListener('input', syncPreview)
+
 if (!canInitialize) {
   runtimeStatus.textContent = !webAgentEndpoint
     ? '尚未配置自有 WebAgent 地址'
@@ -40,8 +54,8 @@ if (!canInitialize) {
 
 const plugin = canInitialize
   ? init({
-      tenantId: 'demo-tenant',
-      appId: 'article-editor',
+      tenantId,
+      appId,
       locale: 'zh-CN',
       pageToolsMode,
       title: '内容智能助手',
@@ -104,12 +118,11 @@ if (plugin && pageToolsMode !== 'generic') {
       } else if (patch.targetId === 'article.cover') {
         cover.value =
           patch.operation === 'append' ? `${cover.value} ${patch.value}` : patch.value
-        coverPreview.src = cover.value
-        coverPreview.hidden = !cover.value
       } else {
         return { success: false, message: '未知的演示页面目标' }
       }
 
+      syncPreview()
       return { success: true }
     }
   })
@@ -133,6 +146,21 @@ function requiredElement<T extends Element>(selector: string): T {
   const element = document.querySelector<T>(selector)
   if (!element) throw new Error(`缺少演示页面元素：${selector}`)
   return element
+}
+
+function syncPreview(): void {
+  const titleText = title.value.trim()
+  const bodyText = body.value.trim()
+  const coverUrl = cover.value.trim()
+
+  previewTitle.textContent = titleText || '未命名文章'
+  previewBody.textContent = bodyText || '暂无正文'
+  bodyCount.textContent = `${body.value.length} 字`
+
+  coverPreview.hidden = !coverUrl
+  coverPlaceholder.hidden = Boolean(coverUrl)
+  if (coverUrl) coverPreview.src = coverUrl
+  else coverPreview.removeAttribute('src')
 }
 
 async function checkCloudAgentRuntime(

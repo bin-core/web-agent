@@ -45,8 +45,8 @@ BFF 不会再创建或克隆 Agent。
 
 `VITE_PLUGIN_BFF_TOKEN` 对应 BFF 的 `AGENT_SERVER_API_KEY`。
 
-配置 WebAgent 专用 Agent 时，建议将 `CLOUD_AGENT_AGENT_VERSION` 留空，让
-BFF 始终使用 Agent 的最新版本；固定版本会导致后续新增的 MCP 配置不可见。
+`CLOUD_AGENT_AGENT_VERSION` 留空时，BFF 会读取 Agent 最新版本，并在创建 Session
+时固定该数字版本。也可以填写数字版本，强制使用指定快照。
 
 `VITE_WEB_AGENT_ENDPOINT` 和 `WEB_AGENT_URL` 必须指向你们自己部署的 WebAgent。
 当前 WebAgent 已实现在 NestJS BFF 中，对应路由：
@@ -67,22 +67,15 @@ BFF 始终使用 Agent 的最新版本；固定版本会导致后续新增的 MC
 VITE_WEB_AGENT_ENDPOINT=http://127.0.0.1:8245/api/v1/webmcp/mcp
 ```
 
-Cloud Agent 管理后台只配置一个 MCP 模板，并通过 `session_binding` 从 Cloud
-Session metadata 动态写入当前页面的 `sessionId`：
+Cloud Agent 管理后台只配置基础 Agent。BFF 创建 Session 后，会通过 Session 更新
+接口，把当前页面的具体 MCP URL 写入该 Session：
 
-```json
-{
-  "name": "web_agent",
-  "type": "http",
-  "url": "http://127.0.0.1:8245/api/v1/webmcp/mcp",
-  "session_binding": {
-    "query": {
-      "sessionId": "{{session.metadata.page_session_id}}"
-    }
-  },
-  "enabled": true
-}
+```text
+http://127.0.0.1:8245/api/v1/webmcp/mcp?sessionId=<当前页面 sessionId>
 ```
+
+Agent 模板不需要配置 `session_binding`。Cloud Agent 只需要支持 Session 更新接口
+完整替换 `agent.mcp_servers` 和 `agent.tools`。
 
 Cloud Agent 部署在其他机器或容器中时，应使用稳定的内网域名或固定地址，
 不要使用会随 DHCP 变化的开发机 IP：
@@ -128,9 +121,13 @@ pnpm dev
 3. 插件请求 BFF `/sessions/{sessionId}/prepare`。
 4. BFF 使用固定 Agent 创建 Cloud Session，并写入
    `metadata.page_session_id=<页面 sessionId>`。
-5. 用户消息经由 BFF 发送给 Cloud Agent。
-6. Cloud Agent 为该 Session 解析 `session_binding`，再通过
+5. BFF 读取基础 Agent 的 MCP 和工具配置，构造当前 Session 专用的完整数组。
+6. BFF 更新当前 Session：
+   `agent.mcp_servers` 中的 WebAgent URL 写入具体 `sessionId`，
+   `agent.tools` 包含对应 `mcp_toolset`。
+7. 用户消息经由 BFF 发送给 Cloud Agent。
+8. Cloud Agent 通过
    `/api/v1/webmcp/mcp?sessionId=<页面 sessionId>` 调用 WebAgent。
-7. BFF 把 Cloud Agent 事件转换后通过 SSE 返回插件。
+9. BFF 把 Cloud Agent 事件转换后通过 SSE 返回插件。
 
 `CLOUD_AGENT_TOKEN` 不得出现在任何 `VITE_*` 变量中。

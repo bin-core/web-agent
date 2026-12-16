@@ -1,10 +1,15 @@
 import { Injectable } from '@nestjs/common'
-import { CloudAgentClient } from '../cloud-agent/cloud-agent-client.js'
+import { randomUUID } from 'node:crypto'
+import {
+  CloudAgentApiError,
+  CloudAgentClient
+} from '../cloud-agent/cloud-agent-client.js'
 import {
   isCloudAgentConfigured,
   type AgentServerConfig,
   loadServerConfig
 } from '../config/server-config.js'
+import { buildSessionAgentUpdate, type CloudAgentConfigSnapshot } from './session-mcp.js'
 
 export type StreamAgentRequest = {
   message: string
@@ -12,6 +17,17 @@ export type StreamAgentRequest = {
   tenantId?: string
   appId?: string
   locale?: string
+}
+
+export type AgentProcessStep = {
+  id: string
+  kind: 'thinking' | 'status' | 'tool_call' | 'tool_result'
+  title: string
+  content?: string
+  input?: unknown
+  output?: string
+  isError?: boolean
+  createdAt: string
 }
 
 type CloudSession = {
@@ -48,7 +64,7 @@ export class AgentService {
       cloudAgentId: this.config.cloudAgent.agentId ?? null,
       cloudAgentVersion: this.config.cloudAgent.agentVersion ?? null,
       environmentId: this.config.cloudAgent.environmentId ?? null,
-      mcpBindingMode: 'session',
+      mcpBindingMode: 'session-agent-update',
       sessionIdMetadataKey: 'page_session_id',
       remoteMcpServerCount: this.config.remoteMcpServers.length
     }
@@ -72,7 +88,8 @@ export class AgentService {
     request: StreamAgentRequest,
     onDelta: (delta: string) => void,
     onStatus: (message: string) => void,
-    signal: AbortSignal
+    signal: AbortSignal,
+    onProcess: (step: AgentProcessStep) => void = () => undefined
   ): Promise<string> {
     this.assertConfigured()
     const client = this.requireClient()
@@ -81,6 +98,7 @@ export class AgentService {
     const combinedSignal = AbortSignal.any([signal, streamAbort.signal])
     let content = ''
     let streamedContent = ''
+    const toolNames = new Map<string, string>()
 
     try {
       const events = await client.streamEvents(binding.sessionId, combinedSignal)
@@ -104,16 +122,63 @@ export class AgentService {
 
         if (event.type === 'assistant-stream') {
           const frameType = (event as any).frame?.type
-          if (frameType === 'start') onStatus('模型正在生成')
-          else if (frameType === 'end') onStatus('正在整理最终结果')
+          if (frameType === 'start') {
+            onStatus('模型正在生成')
+            onProcess({
+              id: `assistant-stream-${randomUUID()}`,
+              kind: 'status',
+              title: '开始生成回复',
+              content: '模型正在组织最终输出',
+              createdAt: new Date().toISOString()
+            })
+          } else if (frameType === 'end') onStatus('正在整理最终结果')
         } else if (event.type === 'session.status_running') {
           onStatus('云端 Agent 正在分析')
         } else if (event.type === 'agent.thinking') {
           onStatus('模型正在思考')
-        } else if (event.type === 'agent.tool_use') {
+          onProcess({
+            id: event.id ?? randomUUID(),
+            kind: 'thinking',
+            title: '模型思考',
+            content: extractThinkingContent(event) || '模型开始分析任务',
+            createdAt: new Date().toISOString()
+          })
+        } else if (
+          event.type === 'agent.tool_use' ||
+          event.type === 'agent.mcp_tool_use' ||
+          event.type === 'agent.custom_tool_use'
+        ) {
           onStatus(`正在调用工具：${event.name ?? '未知工具'}`)
-        } else if (event.type === 'agent.tool_result') {
+          const callId = event.tool_use_id ?? event.id ?? randomUUID()
+          const name = toolDisplayName(event)
+          toolNames.set(callId, name)
+          onProcess({
+            id: `tool-call-${callId}`,
+            kind: 'tool_call',
+            title: `调用工具：${name}`,
+            ...(event.evaluated_permission
+              ? { content: `权限策略：${event.evaluated_permission}` }
+              : {}),
+            ...(event.input !== undefined ? { input: event.input } : {}),
+            createdAt: new Date().toISOString()
+          })
+        } else if (
+          event.type === 'agent.tool_result' ||
+          event.type === 'agent.mcp_tool_result'
+        ) {
           onStatus('工具执行完成，正在生成结果')
+          const callId = event.tool_use_id ?? event.id ?? randomUUID()
+          const name = toolNames.get(callId) ?? event.name ?? '工具'
+          onProcess({
+            id: `tool-result-${callId}`,
+            kind: 'tool_result',
+            title: event.is_error ? `工具失败：${name}` : `工具完成：${name}`,
+            output: truncateProcessText(
+              formatProcessValue(event.output ?? event.content ?? '')
+            ),
+            isError: Boolean(event.is_error),
+            createdAt: new Date().toISOString()
+          })
         } else if (event.type === 'agent.message') {
           onStatus('正在返回结果')
           const text = collectText(event.content)
@@ -196,13 +261,20 @@ export class AgentService {
     const client = this.requireClient()
     const agentId = this.config.cloudAgent.agentId
     if (!agentId) throw new Error('Cloud Agent 未配置 CLOUD_AGENT_AGENT_ID')
+    const baseAgent = await this.loadBaseAgent(agentId)
+    const sessionAgentUpdate = buildSessionAgentUpdate(
+      baseAgent,
+      pageSessionId,
+      this.config.webAgent.url
+    )
     const environmentId = await this.getOrCreateEnvironment()
     const session = await client.post<CloudSession>(
       '/api/v1/cloud/sessions',
       {
         agent: {
-          id: agentId,
-          version: this.config.cloudAgent.agentVersion ?? 'latest'
+          id: baseAgent.id,
+          type: 'agent',
+          version: baseAgent.version ?? this.config.cloudAgent.agentVersion ?? 'latest'
         },
         environment_id: environmentId,
         title: `WebAgent 页面 ${pageSessionId.slice(-12)}`,
@@ -219,7 +291,41 @@ export class AgentService {
 
     const sessionId = session.id ?? session.session_id
     if (!sessionId) throw new Error('Cloud Agent 创建 Session 后未返回 id')
+    try {
+      await client.post(`/api/v1/cloud/sessions/${encodeURIComponent(sessionId)}`, {
+        agent: sessionAgentUpdate
+      })
+    } catch (error) {
+      await client
+        .post(`/api/v1/cloud/sessions/${encodeURIComponent(sessionId)}/archive`, {})
+        .catch(() => undefined)
+      throw new Error(
+        `Cloud Agent Session MCP 配置更新失败：${
+          error instanceof Error ? error.message : '未知错误'
+        }`,
+        { cause: error }
+      )
+    }
     return { sessionId }
+  }
+
+  private async loadBaseAgent(agentId: string): Promise<CloudAgentConfigSnapshot> {
+    const client = this.requireClient()
+    const version = this.config.cloudAgent.agentVersion
+    try {
+      return await client.get<CloudAgentConfigSnapshot>(
+        `/api/v1/cloud/agents/${encodeURIComponent(agentId)}${
+          version ? `?version=${version}` : ''
+        }`
+      )
+    } catch (error) {
+      if (error instanceof CloudAgentApiError && error.status === 404) {
+        throw new Error(`配置的 CLOUD_AGENT_AGENT_ID 不存在：${agentId}`, {
+          cause: error
+        })
+      }
+      throw error
+    }
   }
 
   private getOrCreateEnvironment(): Promise<string> {
@@ -298,18 +404,27 @@ export class AgentService {
   private assertConfigured(): void {
     if (!this.isConfigured()) {
       throw new Error(
-        'Cloud Agent 未配置，请设置 CLOUD_AGENT_TOKEN 和 CLOUD_AGENT_AGENT_ID'
+        'Cloud Agent 未配置，请设置 CLOUD_AGENT_TOKEN、CLOUD_AGENT_AGENT_ID 和 WEB_AGENT_URL'
       )
     }
   }
 }
 
 type CloudEvent = {
+  id?: string
   type?: string
   content?: unknown
   stop_reason?: { type?: string }
   error?: { message?: string }
   name?: string
+  tool_use_id?: string
+  input?: unknown
+  output?: unknown
+  is_error?: boolean
+  evaluated_permission?: string
+  mcp_server_name?: string
+  mcp_tool_name?: string
+  summary?: unknown
   frame?: {
     type?: string
     chunk?: {
@@ -337,4 +452,34 @@ function extractAssistantDelta(event: CloudEvent): string {
   if (event.type !== 'assistant-stream') return ''
   const chunk = event.frame?.chunk
   return chunk?.type === 'text-delta' && typeof chunk.text === 'string' ? chunk.text : ''
+}
+
+function extractThinkingContent(event: CloudEvent): string {
+  const content = collectText(event.content).trim()
+  if (content) return truncateProcessText(content)
+  return typeof event.summary === 'string'
+    ? truncateProcessText(event.summary.trim())
+    : ''
+}
+
+function toolDisplayName(event: CloudEvent): string {
+  if (event.mcp_server_name || event.mcp_tool_name) {
+    return [event.mcp_server_name, event.mcp_tool_name].filter(Boolean).join(' / ')
+  }
+  return event.name || '未知工具'
+}
+
+function formatProcessValue(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (value === undefined || value === null) return ''
+  try {
+    return JSON.stringify(value, null, 2)
+  } catch {
+    return String(value)
+  }
+}
+
+function truncateProcessText(value: string, maxChars = 4_000): string {
+  if (value.length <= maxChars) return value
+  return `${value.slice(0, maxChars)}\n…（内容已截断）`
 }

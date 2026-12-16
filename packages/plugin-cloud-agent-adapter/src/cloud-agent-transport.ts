@@ -1,6 +1,7 @@
 import type {
   AgentConnectConfig,
   AgentMessageInput,
+  AgentProcessStep,
   AgentTransportEvent,
   LocalToolDefinition
 } from '@web-agent/plugin-contracts'
@@ -95,6 +96,12 @@ export class CloudAgentTransport implements AgentTransport {
             runId: input.runId,
             message: payload.message
           })
+        } else if (frame.event === 'process' && isProcessStep(payload)) {
+          this.emit({
+            type: 'process',
+            runId: input.runId,
+            step: payload
+          })
         } else if (frame.event === 'done') {
           content = typeof payload.content === 'string' ? payload.content : content
         } else if (frame.event === 'error') {
@@ -177,4 +184,15 @@ async function responseError(response: Response, prefix: string): Promise<string
   } catch {
     return `${prefix}：HTTP ${response.status}`
   }
+}
+
+function isProcessStep(value: unknown): value is AgentProcessStep {
+  if (!value || typeof value !== 'object') return false
+  const record = value as Record<string, unknown>
+  return (
+    typeof record.id === 'string' &&
+    typeof record.title === 'string' &&
+    typeof record.createdAt === 'string' &&
+    ['thinking', 'status', 'tool_call', 'tool_result'].includes(String(record.kind))
+  )
 }

@@ -1,93 +1,70 @@
-# Session 级 WebAgent MCP 绑定
+# Session 级 WebAgent MCP 配置更新
 
 ## 背景
 
-临时方案使用固定 `clientKey`，并由 BFF 为每个页面克隆 Agent、改写 MCP URL。
-该方案会产生额外的 Agent、受配额限制，并在清理异常时留下垃圾资源，无法支撑
-大量并发用户。
+每个浏览器页面通过 OpenTiny `WebMcpClient` 获得独立 `sessionId`。一个 Cloud Agent
+模板需要同时服务大量用户，因此 WebAgent URL 不能写死，也不能通过固定
+`clientKey` 共享。
 
-OpenTiny 的正式模型是每个浏览器页面通过 `WebMcpClient` 获得独立
-`sessionId`。Cloud Agent 的每个 Session 必须使用当前页面的 `sessionId` 建立
-独立 MCP 连接。
+Cloud Agent 不再提供 WebAgent 专用 `session_binding` 模板。WebAgent 采用与
+Qoder Cloud Agents 一致的 Session 快照更新方式：
+
+- Cloud Agent 保持通用。
+- 基础 Agent 只保存模型、提示词、Skills 和其他能力。
+- BFF 创建 Session 后，显式更新该 Session 的 `agent.mcp_servers` 和
+  `agent.tools`。
+- `mcp_servers` 和 `tools` 按 Qoder 契约执行完整替换。
 
 ## 目标
 
-- 一个固定 Cloud Agent 模板服务所有用户。
-- 管理后台只配置一份 WebAgent MCP Server 和一套 `mcp_toolset`。
-- 每个 Cloud Session 拥有独立 MCP Client 连接。
-- MCP 连接 URL 自动绑定当前 Cloud Session 的
-  `metadata.page_session_id`。
-- 工具参数、系统提示词和模型上下文不包含页面路由信息。
-- 删除 `clientKey`、页面专属 Agent 克隆和内存别名表。
-
-## 非目标
-
-- 不为每个用户或每个页面创建 Agent。
-- 不把固定页面 `sessionId` 写入管理后台。
-- 不把 `sessionId` 作为工具参数交给模型。
-- 不在本轮实现跨安全域的短期 Token 签发与撤销；该能力作为后续鉴权加固项。
+- 不在 Cloud Agent 中新增 WebAgent 专用字段。
+- 不克隆 Agent。
+- 不修改 Agent 模板。
+- 每个 Cloud Session 拥有当前页面的具体 WebAgent URL。
+- BFF 保留基础 Agent 上的其他 MCP Server 和工具配置。
+- Session 更新失败时归档新 Session，避免留下错误配置。
 
 ## 功能需求
 
-- **FR-001**：浏览器插件继续通过 OpenTiny `WebMcpClient` 建立页面连接，并使用
-  返回的 `sessionId` 调用 BFF `prepare` 接口。
-- **FR-002**：BFF 必须使用配置的 `CLOUD_AGENT_AGENT_ID` 创建 Cloud Session，
-  不得创建或克隆 Agent。
-- **FR-003**：BFF 创建 Cloud Session 时必须写入
-  `metadata.page_session_id=<页面 sessionId>`。
-- **FR-004**：同一页面会话重复调用 `prepare` 时必须复用同一个 Cloud Session。
-- **FR-005**：页面关闭时 BFF 只归档对应的 Cloud Session，不归档 Agent。
-- **FR-006**：Cloud Agent 的 MCP Server 配置支持 `session_binding.query`。
-- **FR-007**：Cloud Agent 在每个 Session 执行前，从 `session.metadata` 解析
-  `session_binding`，并把结果安全写入 MCP URL query。
-- **FR-008**：解析后的 MCP Server 不得继续保留未解析的 `session_binding`；
-  Agent 级连接测试只校验绑定配置并返回 `verification: "config"`，直接工具调用
-  仍必须拒绝未解析配置。
-- **FR-009**：WebAgent 只按 query 中的 `sessionId` 查找浏览器页面，不再接受
-  `clientKey` 路由。
-- **FR-010**：插件公共配置中删除 `cloudAgent.clientKey`。
+- **FR-001**：插件使用 OpenTiny 返回的 `pageSessionId` 调用 BFF `prepare`。
+- **FR-002**：BFF 读取 `CLOUD_AGENT_AGENT_ID` 对应的 Agent 配置。
+- **FR-003**：BFF 创建 Cloud Session 时固定 Agent 数字版本。
+- **FR-004**：BFF 把 `page_session_id` 写入 Cloud Session metadata。
+- **FR-005**：BFF 构造完整 `mcp_servers`，将 `web_agent.url` 写成
+  `<WEB_AGENT_URL>?sessionId=<pageSessionId>`。
+- **FR-006**：BFF 构造完整 `tools`，包含 `web_agent` 的 `mcp_toolset`。
+- **FR-007**：BFF 调用 `POST /api/v1/cloud/sessions/{id}`，提交：
+
+  ```json
+  {
+    "agent": {
+      "mcp_servers": [],
+      "tools": []
+    }
+  }
+  ```
+
+- **FR-008**：更新请求不得包含 `agent.id`、`agent.version` 或
+  `agent.metadata`。
+- **FR-009**：相同 `pageSessionId` 重复调用 `prepare` 时复用同一个 Cloud Session。
+- **FR-010**：Session 更新失败时归档新建的 Cloud Session。
+- **FR-011**：页面关闭时只归档对应 Cloud Session。
+- **FR-012**：删除 `clientKey` 和页面专属 Agent 克隆逻辑。
 
 ## 验收标准
 
-- 同时打开两个浏览器页面时：
-  - Cloud Session A 连接 `/api/v1/webmcp/mcp?sessionId=page-A`
-  - Cloud Session B 连接 `/api/v1/webmcp/mcp?sessionId=page-B`
-- 页面 A 的工具调用只能修改页面 A，页面 B 同理。
-- Cloud Agent 管理后台只有一份 WebAgent MCP 配置。
-- BFF 不发起 `/api/v1/cloud/agents` 创建请求。
-- WebAgent `/api/v1/webmcp/ping` 不再返回 `clientKeys`。
-- 自动化测试覆盖 Session metadata 注入、Session 复用、关闭归档和 MCP 模板解析。
+- BFF 读取基础 Agent 并固定版本创建 Session。
+- Session 更新同时提交完整 `mcp_servers` 和 `tools`。
+- 当前页面的 `sessionId` 只出现在该 Session 的 WebAgent URL 中。
+- 基础 Agent 原有其他 MCP Server 和工具配置被保留。
+- 两个并发页面对应两个不同 Session URL。
+- 源 Agent、其他 Session 和 Agent 版本号不发生变化。
+- 更新失败后不会留下可调用的半成品 Session。
 
-## 关键契约
+## Qoder 对齐点
 
-Cloud Agent MCP 配置：
-
-```json
-{
-  "name": "web_agent",
-  "type": "http",
-  "url": "http://127.0.0.1:8245/api/v1/webmcp/mcp",
-  "session_binding": {
-    "query": {
-      "sessionId": "{{session.metadata.page_session_id}}"
-    }
-  },
-  "enabled": true
-}
-```
-
-BFF 创建 Cloud Session：
-
-```json
-{
-  "agent": {
-    "id": "agent_xxx",
-    "version": "latest"
-  },
-  "environment_id": "env_dev",
-  "metadata": {
-    "page_session_id": "page-xxx",
-    "source": "web-agent-plugin"
-  }
-}
-```
+- Session 使用创建时的 Agent 快照。
+- 动态配置通过 Update Session 显式应用。
+- `tools` 和 `mcp_servers` 完整替换，并在同一请求中提交。
+- 更新只影响当前 Session，后续 turn 生效。
+- 更新接口不切换 Agent ID/version。

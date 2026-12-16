@@ -62,7 +62,9 @@ export function loadServerConfig(env = process.env): AgentServerConfig {
 }
 
 export function isCloudAgentConfigured(config: AgentServerConfig): boolean {
-  return Boolean(config.cloudAgent.token && config.cloudAgent.agentId)
+  return Boolean(
+    config.cloudAgent.token && config.cloudAgent.agentId && config.webAgent.url
+  )
 }
 
 function parseRemoteMcpServers(raw: string | undefined): RemoteMcpConfig[] {

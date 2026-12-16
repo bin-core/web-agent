@@ -50,13 +50,13 @@ Cloud Agent owns model interaction, reasoning, Agent Loop, and tool selection. I
 not receive browser credentials from the plugin.
 
 The BFF owns the Cloud Agent token, direct REST client, Session creation,
-`page_session_id` metadata, and Cloud Agent SSE normalization. MCP Server
-configuration is owned by the Cloud Agent Agent management backend. The BFF
-does not clone Agents or rewrite MCP URLs.
+`page_session_id` metadata, Session-level MCP configuration update, and Cloud
+Agent SSE normalization. The BFF does not clone Agents.
 
-The Cloud Agent owns the Session-scoped MCP connection. For WebAgent, the
-management backend stores one MCP template with
-`session_binding.query.sessionId = "{{session.metadata.page_session_id}}"`.
+Cloud Agent owns a generic Session update API. For WebAgent, the BFF reads the
+base Agent configuration, builds complete session-specific `mcp_servers` and
+`tools` arrays, and updates the current Session with a concrete
+`?sessionId={pageSessionId}` WebAgent URL.
 
 The NestJS BFF owns the WebAgent MCP endpoint. It uses `@opentiny/agent`
 `useProxyHandles()` locally and routes MCP tools by page session ID. No external
@@ -81,8 +81,12 @@ lifecycle.
    parameters in the body.
 5. BFF creates one Cloud Session from CLOUD_AGENT_AGENT_ID and writes
    metadata.page_session_id = pageSessionId.
-6. Cloud Agent resolves session_binding for this Session:
-   web_agent = WebAgent URL + ?sessionId={pageSessionId}
+6. BFF builds the complete Session mcp_servers/tools arrays, preserving other
+   Agent capabilities and setting web_agent = WebAgent URL +
+   ?sessionId={pageSessionId}.
+7. BFF calls POST /api/v1/cloud/sessions/{cloudSessionId} with
+   agent.mcp_servers and agent.tools. Cloud Agent stores the update in the
+   current Session snapshot.
 ```
 
 ## Chat Flow

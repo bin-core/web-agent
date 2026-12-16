@@ -10,7 +10,42 @@ const CLOUD_ENV = {
   WEB_AGENT_URL: 'http://127.0.0.1:8245/api/v1/webmcp/mcp'
 }
 
-describe('AgentService session-scoped MCP routing', () => {
+const baseAgent = {
+  id: 'agent_fixed',
+  version: 3,
+  tools: [
+    {
+      type: 'mcp_toolset',
+      mcp_server_name: 'jira',
+      configs: [{ name: 'search_issues' }]
+    },
+    {
+      type: 'mcp_toolset',
+      mcp_server_name: 'web_agent',
+      configs: [{ name: 'old_tool' }]
+    }
+  ],
+  mcp_servers: [
+    {
+      name: 'jira',
+      type: 'http',
+      url: 'https://jira.example.com/mcp'
+    },
+    {
+      name: 'web_agent',
+      type: 'http',
+      url: 'http://stale.example.com/mcp',
+      credential_id: 'cred_web',
+      session_binding: {
+        query: {
+          sessionId: '{{session.metadata.page_session_id}}'
+        }
+      }
+    }
+  ]
+}
+
+describe('AgentService Qoder-style session MCP update', () => {
   beforeEach(() => {
     for (const [name, value] of Object.entries(CLOUD_ENV)) vi.stubEnv(name, value)
   })
@@ -21,10 +56,12 @@ describe('AgentService session-scoped MCP routing', () => {
     vi.restoreAllMocks()
   })
 
-  it('creates one Cloud Session from the fixed Agent and passes page_session_id metadata', async () => {
-    const fetchMock = vi.fn(async () =>
-      Response.json({ id: 'cloud-session-1', status: 'idle' })
-    )
+  it('pins the Agent version and updates only the new Cloud Session MCP snapshot', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json(baseAgent))
+      .mockResolvedValueOnce(Response.json({ id: 'cloud-session-1', status: 'idle' }))
+      .mockResolvedValueOnce(Response.json({ id: 'cloud-session-1', status: 'idle' }))
     vi.stubGlobal('fetch', fetchMock)
     const service = new AgentService()
 
@@ -32,12 +69,17 @@ describe('AgentService session-scoped MCP routing', () => {
       'cloud-session-1'
     )
 
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    const [rawUrl, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
-    expect(rawUrl).toBe('http://127.0.0.1:8080/api/v1/cloud/sessions')
-    expect(init.method).toBe('POST')
-    expect(JSON.parse(String(init.body))).toEqual({
-      agent: { id: 'agent_fixed', version: 3 },
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    const calls = fetchMock.mock.calls as unknown as Array<[string, RequestInit]>
+    expect(calls[0]?.[0]).toBe(
+      'http://127.0.0.1:8080/api/v1/cloud/agents/agent_fixed?version=3'
+    )
+    expect(calls[0]?.[1].method).toBe('GET')
+
+    expect(calls[1]?.[0]).toBe('http://127.0.0.1:8080/api/v1/cloud/sessions')
+    expect(calls[1]?.[1].method).toBe('POST')
+    expect(JSON.parse(String(calls[1]?.[1].body))).toEqual({
+      agent: { id: 'agent_fixed', type: 'agent', version: 3 },
       environment_id: 'env_fixed',
       title: 'WebAgent 页面 ge-session-1',
       metadata: {
@@ -45,11 +87,67 @@ describe('AgentService session-scoped MCP routing', () => {
         source: 'web-agent-plugin'
       }
     })
+
+    expect(calls[2]?.[0]).toBe(
+      'http://127.0.0.1:8080/api/v1/cloud/sessions/cloud-session-1'
+    )
+    const update = JSON.parse(String(calls[2]?.[1].body)) as {
+      agent: { mcp_servers: unknown[]; tools: unknown[] }
+    }
+    expect(update.agent).not.toHaveProperty('id')
+    expect(update.agent).not.toHaveProperty('version')
+    expect(update.agent.mcp_servers).toEqual([
+      {
+        name: 'jira',
+        type: 'http',
+        url: 'https://jira.example.com/mcp'
+      },
+      {
+        name: 'web_agent',
+        type: 'http',
+        url: 'http://127.0.0.1:8245/api/v1/webmcp/mcp?sessionId=page-session-1',
+        credential_id: 'cred_web',
+        enabled: true
+      }
+    ])
+    expect(update.agent.tools).toEqual([
+      {
+        type: 'mcp_toolset',
+        mcp_server_name: 'jira',
+        configs: [{ name: 'search_issues' }]
+      },
+      {
+        type: 'mcp_toolset',
+        mcp_server_name: 'web_agent',
+        configs: [
+          {
+            name: 'page-agent-tool',
+            enabled: true,
+            permission_policy: { type: 'always_allow' }
+          },
+          {
+            name: 'ui.list_targets',
+            enabled: true,
+            permission_policy: { type: 'always_allow' }
+          },
+          {
+            name: 'ui.apply_patch',
+            enabled: true,
+            permission_policy: { type: 'always_allow' }
+          }
+        ]
+      }
+    ])
+    expect(calls.some(([url]) => String(url).endsWith('/api/v1/cloud/agents'))).toBe(
+      false
+    )
   })
 
-  it('reuses the Cloud Session for the same page session and archives only that Session on close', async () => {
+  it('reuses the Session and archives only that Session on close', async () => {
     const fetchMock = vi
       .fn()
+      .mockResolvedValueOnce(Response.json(baseAgent))
+      .mockResolvedValueOnce(Response.json({ id: 'cloud-session-2', status: 'idle' }))
       .mockResolvedValueOnce(Response.json({ id: 'cloud-session-2', status: 'idle' }))
       .mockResolvedValueOnce(
         Response.json({ id: 'cloud-session-2', status: 'terminated' })
@@ -61,15 +159,43 @@ describe('AgentService session-scoped MCP routing', () => {
     const second = await service.preparePageSession('page-session-2')
     expect(first).toBe('cloud-session-2')
     expect(second).toBe('cloud-session-2')
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
 
     await service.closePageSession('page-session-2')
 
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
     const urls = fetchMock.mock.calls.map(([url]) => String(url))
-    expect(urls[1]).toBe(
+    expect(urls[3]).toBe(
       'http://127.0.0.1:8080/api/v1/cloud/sessions/cloud-session-2/archive'
     )
-    expect(urls.some((url) => url.includes('/api/v1/cloud/agents/'))).toBe(false)
+    expect(
+      urls.some(
+        (url) => url.includes('/api/v1/cloud/agents/') && url.endsWith('/archive')
+      )
+    ).toBe(false)
+  })
+
+  it('archives the new Session when applying its MCP update fails', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json(baseAgent))
+      .mockResolvedValueOnce(Response.json({ id: 'cloud-session-3', status: 'idle' }))
+      .mockResolvedValueOnce(
+        Response.json({ error: { message: 'agent update unsupported' } }, { status: 400 })
+      )
+      .mockResolvedValueOnce(
+        Response.json({ id: 'cloud-session-3', status: 'terminated' })
+      )
+    vi.stubGlobal('fetch', fetchMock)
+    const service = new AgentService()
+
+    await expect(service.preparePageSession('page-session-3')).rejects.toThrow(
+      'Cloud Agent Session MCP 配置更新失败'
+    )
+
+    const urls = fetchMock.mock.calls.map(([url]) => String(url))
+    expect(urls[3]).toBe(
+      'http://127.0.0.1:8080/api/v1/cloud/sessions/cloud-session-3/archive'
+    )
   })
 })

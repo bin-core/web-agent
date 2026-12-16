@@ -1,14 +1,12 @@
 # Tasks
 
-- [x] T001 在插件传输层删除 `clientKey` 参数，`prepare` 只上报页面 `sessionId`。
-- [x] T002 在 BFF 删除 `clientKeys` 内存映射和 `clientKey` 查询逻辑。
-- [x] T003 在 BFF 删除页面专属 Agent 克隆和 MCP URL 重写。
-- [x] T004 BFF 创建 Cloud Session 时写入 `metadata.page_session_id`。
-- [x] T005 BFF 页面关闭时只归档对应 Cloud Session。
-- [x] T006 Cloud Agent MCP Connector 支持 `session_binding.query` 模板解析。
-- [x] T007 Cloud Agent 运行时按当前 Session 解析 MCP Server。
-- [x] T008 WebAgent 路由只接受 OpenTiny 页面 `sessionId`。
-- [x] T009 更新环境变量示例、接入文档和 Cloud Agent 配置示例。
-- [x] T010 更新自动化测试，覆盖 Session 元数据注入、复用、关闭和模板解析。
-- [x] T011 使用两个并发浏览器页面完成真实环境隔离验证。
-- [ ] T012 为跨安全域部署增加每 Session 短期 Bearer Token。
+- [x] T001 浏览器通过 OpenTiny 获取页面 `sessionId`。
+- [x] T002 BFF 删除 `clientKey`、内存别名和页面专属 Agent 克隆。
+- [x] T003 BFF 读取基础 Agent 配置并固定 Session 使用的 Agent 版本。
+- [x] T004 构造当前 Session 的完整 `mcp_servers` 和 `tools`。
+- [x] T005 调用 Session 更新接口提交 `agent.mcp_servers` 和 `agent.tools`。
+- [x] T006 保留基础 Agent 其他 MCP Server 和工具配置。
+- [x] T007 Session MCP 更新失败时归档新 Session。
+- [x] T008 相同页面 Session 复用、关闭时只归档 Cloud Session。
+- [x] T009 更新测试、接入文档和 Spec。
+- [x] T010 使用 Cloud Agent Session Agent 配置更新接口完成双页面真实 E2E。

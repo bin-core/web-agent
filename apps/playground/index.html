@@ -3,44 +3,169 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>智能助手插件演示</title>
+    <title>内容工作台 · 智能助手插件演示</title>
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
-    <main class="page">
-      <header class="hero">
-        <p class="kicker">宿主应用演示</p>
-        <h1>文章编辑工作台</h1>
-        <p>本页面不依赖任何前端框架，悬浮智能助手以独立插件方式加载。</p>
-        <p id="runtime-status" class="runtime-status" role="status">正在检查接口配置……</p>
-      </header>
-
-      <section class="editor-shell">
-        <label>
-          <span>文章标题</span>
-          <input id="article-title" value="未命名文章" />
-        </label>
-        <label>
-          <span>文章正文</span>
-          <textarea id="article-body">从这里开始写作。</textarea>
-        </label>
-        <label>
-          <span>封面图片地址</span>
-          <input id="article-cover" value="" placeholder="尚未选择封面图片" />
-        </label>
-        <div class="preview">
-          <span>当前封面</span>
-          <img id="cover-preview" alt="文章封面预览" hidden />
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <span class="brand-mark">C</span>
+          <div>
+            <strong>内容工作台</strong>
+            <span>Content Studio</span>
+          </div>
         </div>
-      </section>
 
-      <section class="prompts">
-        <p>演示指令</p>
-        <code>把标题设置为西湖冬景</code>
-        <code>把正文设置为一篇安静的西湖漫游指南。</code>
-        <code>把封面设置为https://images.example.com/west-lake.jpg</code>
-      </section>
-    </main>
+        <nav class="nav" aria-label="工作台导航">
+          <a class="nav-item is-active" href="#editor">文章编辑</a>
+          <a class="nav-item" href="#preview">实时预览</a>
+          <a class="nav-item" href="#assistant">智能助手</a>
+        </nav>
+
+        <section class="sidebar-card">
+          <span class="sidebar-card-label">运行状态</span>
+          <p id="runtime-status" class="runtime-status" role="status">
+            正在检查接口配置……
+          </p>
+        </section>
+
+        <div class="sidebar-footer">
+          <span class="status-dot"></span>
+          本地草稿
+        </div>
+      </aside>
+
+      <div class="workspace">
+        <header class="topbar">
+          <div class="breadcrumbs">
+            <span>工作台</span>
+            <i>/</i>
+            <span>内容创作</span>
+            <i>/</i>
+            <strong>新文章</strong>
+          </div>
+          <div class="topbar-meta">
+            <span class="meta-pill">自动预览</span>
+            <span class="meta-pill meta-pill-strong">AI 助手可用</span>
+          </div>
+        </header>
+
+        <main class="editor-layout">
+          <section class="editor-column" id="editor">
+            <div class="page-heading">
+              <span class="eyebrow">新建稿件</span>
+              <h1>写一篇值得阅读的文章</h1>
+              <p>
+                编辑内容会实时同步到右侧预览，也可以通过智能助手直接填充标题、正文和封面。
+              </p>
+            </div>
+
+            <section class="editor-card">
+              <label class="field">
+                <span class="field-label">
+                  文章标题
+                  <small>必填</small>
+                </span>
+                <input
+                  id="article-title"
+                  class="title-input"
+                  value="未命名文章"
+                  placeholder="输入文章标题"
+                />
+              </label>
+
+              <label class="field">
+                <span class="field-label field-label-row">
+                  <span>
+                    文章正文
+                    <small>支持智能助手写入</small>
+                  </span>
+                  <span id="body-count" class="field-count">0 字</span>
+                </span>
+                <textarea
+                  id="article-body"
+                  class="body-input"
+                  placeholder="开始写作，或者让智能助手帮你生成正文……"
+                >
+从这里开始写作。</textarea>
+              </label>
+
+              <label class="field">
+                <span class="field-label">
+                  封面图片地址
+                  <small>可选</small>
+                </span>
+                <input
+                  id="article-cover"
+                  class="cover-input"
+                  value=""
+                  placeholder="https://example.com/cover.jpg"
+                />
+              </label>
+            </section>
+
+            <section class="assistant-hints" id="assistant">
+              <div class="hints-heading">
+                <div>
+                  <span class="eyebrow">助手快捷指令</span>
+                  <h2>试试这样描述任务</h2>
+                </div>
+                <span class="hint-badge">点击右下角 AI 打开</span>
+              </div>
+              <div class="prompt-list">
+                <code>把标题设置为西湖冬景</code>
+                <code>把正文写成一篇文章并填入页面</code>
+                <code>把封面设置为 https://images.example.com/west-lake.jpg</code>
+              </div>
+            </section>
+          </section>
+
+          <aside class="preview-column" id="preview">
+            <section class="preview-card">
+              <div class="preview-heading">
+                <span>实时预览</span>
+                <span class="preview-live">
+                  <i></i>
+                  Live
+                </span>
+              </div>
+
+              <div class="cover-frame">
+                <img id="cover-preview" alt="文章封面预览" hidden />
+                <div id="cover-placeholder" class="cover-placeholder">
+                  <span>封面预览</span>
+                  <small>填写图片地址后显示</small>
+                </div>
+              </div>
+
+              <div class="preview-content">
+                <h2 id="preview-title">未命名文章</h2>
+                <p id="preview-body">从这里开始写作。</p>
+              </div>
+            </section>
+
+            <section class="info-card">
+              <span class="info-label">当前稿件</span>
+              <dl>
+                <div>
+                  <dt>状态</dt>
+                  <dd>本地草稿</dd>
+                </div>
+                <div>
+                  <dt>页面工具</dt>
+                  <dd>Hybrid 模式</dd>
+                </div>
+                <div>
+                  <dt>运行方式</dt>
+                  <dd>OpenTiny WebMCP</dd>
+                </div>
+              </dl>
+            </section>
+          </aside>
+        </main>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -14,8 +14,8 @@ React conversation surface and UI adapter system.
 - OpenTiny `initializeBuiltinWebMCP()` and `WebMcpClient` integration.
 - Self-developed Cloud Agent reasoning through a server-side NestJS BFF.
 - Self-hosted WebAgent MCP routing inside the same NestJS BFF.
-- Session-scoped Cloud Agent to WebAgent MCP binding using OpenTiny page
-  `sessionId` and Cloud Session metadata.
+- Qoder-style Session snapshot updates that write the current OpenTiny page
+  `sessionId` into the Session's WebAgent MCP configuration.
 - Single-instance plugin lifecycle with deterministic teardown.
 - Host-registered credentials using an API key or token provider.
 - Host UI adapters with semantic target discovery.

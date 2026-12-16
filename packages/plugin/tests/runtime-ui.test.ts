@@ -86,6 +86,22 @@ describe('runtime UI integration', () => {
     await new Promise((resolve) => setTimeout(resolve, 60))
 
     expect(title).toBe('西湖冬景')
+    const assistant = [...runtime.getSnapshot().messages]
+      .reverse()
+      .find((message) => message.role === 'assistant')
+    expect(assistant?.process).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: 'tool_call',
+          title: '调用工具：ui.apply_patch'
+        }),
+        expect.objectContaining({
+          kind: 'tool_result',
+          title: '工具完成：ui.apply_patch',
+          isError: false
+        })
+      ])
+    )
     await runtime.destroy()
   })
 })

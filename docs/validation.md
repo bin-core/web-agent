@@ -1,6 +1,6 @@
 # Validation Record
 
-**Date**: 2026-12-15
+**Date**: 2026-12-16
 
 ## Automated Gates
 
@@ -9,13 +9,13 @@
 - Prettier formatting check
 - ESLint with zero warnings
 - Strict TypeScript check
-- 11 Vitest files, 27 tests
+- 17 Vitest files, 42 tests
 - Workspace builds
 
 ## Build Artifacts
 
-- ESM: `packages/plugin/dist/web-agent-plugin.js` — 1305.71 kB, 325.88 kB gzip
-- UMD: `packages/plugin/dist/web-agent-plugin.umd.js` — 1041.91 kB, 288.97 kB gzip
+- ESM: `packages/plugin/dist/web-agent-plugin.js` — 1573.87 kB, 389.25 kB gzip
+- UMD: `packages/plugin/dist/web-agent-plugin.umd.js` — 1242.00 kB, 344.38 kB gzip
 - Playground: `apps/playground/dist/`
 
 The UMD bundle was executed in jsdom and verified to:
@@ -47,15 +47,25 @@ The UMD bundle was executed in jsdom and verified to:
   and the full own-WebAgent/own-Cloud-Agent chat chain returned successfully.
 - Assistant-stream E2E: Cloud Agent emitted multiple `text-delta` events before
   the final message, and the BFF forwarded them as incremental SSE deltas.
-- Session-bound MCP resolver: `{{session.metadata.page_session_id}}` was safely
-  expanded into the MCP query URL and unresolved templates were rejected.
-- Local Cloud Agent integration: the fixed Agent kept its version/identity, the
-  BFF created a Cloud Session with `page_session_id`, Agent count stayed
-  unchanged, and closing the page archived only the Session.
-- Two-page concurrent browser E2E: two headless Chrome pages each obtained a
-  different OpenTiny `sessionId`; Cloud Agent created independent remoter MCP
-  sessions mapped to those IDs, and the prompts wrote `西湖甲页` and `西湖乙页`
-  to their own page without cross-page updates.
+- Qoder-style Session update: BFF loads the fixed Agent version, creates one
+  Session, then submits complete session-specific `mcp_servers` and `tools`
+  arrays with a concrete WebAgent `sessionId`.
+- Latest Cloud Agent E2E: two browser pages created independent Sessions,
+  Session MCP snapshots resolved to different page IDs, and the prompts wrote
+  “更新甲” and “更新乙” to their own pages.
+- Assistant messages render GitHub-flavored Markdown including headings,
+  lists, tables, code blocks, links and images; raw HTML is skipped.
+- Assistant process timeline shows thinking markers, tool calls, permission
+  policy, tool input and tool output; the timeline expands during streaming
+  and remains available after completion.
+- Message list follows streamed output automatically; scrolling away pauses
+  following and displays a resume button that returns to the latest message.
+- Intranet HTTPS check passed: `window.isSecureContext` is true, the browser
+  connects through the same-origin `/api` proxy, and the plugin reaches the
+  ready state without console exceptions.
+- Session update failure archives the newly created Session.
+- Existing MCP servers and tool groups are preserved while the `web_agent`
+  entry is replaced.
 - Hybrid mode E2E (default): `page-agent-tool`, `ui.apply_patch`, and
   `ui.list_targets` were all exposed.
 - Generic page-tool E2E: only `page-agent-tool` was exposed.
@@ -64,8 +74,6 @@ The UMD bundle was executed in jsdom and verified to:
 
 ## Pending Production Integration
 
-- Sync the Cloud Agent `session_binding` capability to every deployment target
-  before pointing the BFF at that environment.
 - Validate an authenticated private WebAgent endpoint if its deployment enables
   bearer authentication.
 - Run browser E2E fixtures for actual Vue, React, and Angular hosts.

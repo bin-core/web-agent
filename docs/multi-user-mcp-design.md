@@ -2,95 +2,94 @@
 
 ## 结论
 
-多用户场景只保留一套 Agent 和一套 MCP 配置：
+WebAgent 采用与 Qoder Cloud Agents 一致的 Session 快照更新模型：
+
+- Cloud Agent 只维护通用 Agent 和 Session 能力。
+- Cloud Agent 不理解 WebAgent、页面工具或 `page_session_id`。
+- BFF 创建 Cloud Session 后，显式更新当前 Session 的
+  `agent.mcp_servers` 和 `agent.tools`。
+- 当前 Session 的 WebAgent MCP URL 直接写入浏览器页面的具体
+  `sessionId`。
+- 更新只影响当前 Session，不修改 Agent 模板，也不影响其他 Session。
+
+核心数据流：
 
 ```text
-1 个 Cloud Agent 模板
-1 个 WebAgent MCP Server 配置
-1 套 mcp_toolset
-每个活跃 Cloud Session 1 条独立 MCP 连接
-每个 Cloud Session 对应当前浏览器页面的 sessionId
+浏览器 WebMcpClient
+  → WebAgent
+  → 返回 pageSessionId
+
+BFF
+  → GET 固定 Agent 配置
+  → POST 创建 Cloud Session
+  → POST 更新该 Session 的 agent.mcp_servers/tools
+       └─ WebAgent URL + ?sessionId=<pageSessionId>
+
+Cloud Agent
+  → 执行当前 Session 的冻结配置快照
+  → 调用当前页面的 WebAgent MCP
 ```
 
-浏览器通过 OpenTiny `WebMcpClient` 连接 WebAgent 后会得到页面 `sessionId`。
-BFF 创建 Cloud Session 时把这个值写入 `metadata.page_session_id`。Cloud Agent
-在建立该 Session 的 MCP 连接时解析模板，最终连接地址为：
+## 为什么不使用 `session_binding`
+
+`session_binding` 是运行时模板 DSL，需要 Cloud Agent 长期维护变量解析、可见字段、
+Header 模板和边界规则。
+
+Qoder 风格直接复用现有 Agent 结构：
+
+- `mcp_servers` 是标准配置
+- `tools` 是标准配置
+- Session 已有独立 Agent 快照
+- Session 更新接口负责完整替换数组
+
+这样 Cloud Agent 不需要增加 WebAgent 专用字段。
+
+## Cloud Agent 平台要求
+
+Cloud Agent 的 Session 更新接口需要支持：
 
 ```text
-http://<WebAgent 内网地址>:8245/api/v1/webmcp/mcp?sessionId=<pageSessionId>
+POST /api/v1/cloud/sessions/{session_id}
 ```
 
-因此 1000 个用户对应 1000 条活跃 MCP 连接，而不是 1000 个 Agent、1000 个 MCP
-Server 配置，也不需要固定 `clientKey`。
-
-## Cloud Agent 管理后台配置
-
-Agent 只配置一次：
+请求：
 
 ```json
 {
-  "mcp_servers": [
-    {
-      "name": "web_agent",
-      "type": "http",
-      "url": "http://127.0.0.1:8245/api/v1/webmcp/mcp",
-      "session_binding": {
-        "query": {
-          "sessionId": "{{session.metadata.page_session_id}}"
-        }
-      },
-      "enabled": true
-    }
-  ],
-  "tools": [
-    {
-      "type": "mcp_toolset",
-      "mcp_server_name": "web_agent",
-      "configs": [
-        {
-          "name": "page-agent-tool",
-          "enabled": true,
-          "permission_policy": { "type": "always_allow" }
-        },
-        {
-          "name": "ui.list_targets",
-          "enabled": true,
-          "permission_policy": { "type": "always_allow" }
-        },
-        {
-          "name": "ui.apply_patch",
-          "enabled": true,
-          "permission_policy": { "type": "always_allow" }
-        }
-      ]
-    }
-  ]
+  "agent": {
+    "mcp_servers": [],
+    "tools": []
+  }
 }
 ```
 
-说明：
+语义：
 
-- 基础 `url` 不要写 `clientKey` 或固定 `sessionId`。
-- `session_binding.query` 的值来自当前 Cloud Session 的 metadata。
-- Cloud Agent 会在每个 Session 发起 MCP 连接前解析模板。
-- 模板解析后的地址只属于当前 Cloud Session，不共享给其他用户。
-- 工具参数里不包含 `sessionId`，模型不需要知道或操作页面路由。
+- `agent.mcp_servers` 是完整替换。
+- `agent.tools` 是完整替换。
+- 不接受 `agent.id`、`agent.version`、`agent.metadata`。
+- 更新写入当前 Session 快照，不修改源 Agent。
+- 更新只对后续 turn 生效。
+- 更新前已经运行中的 turn 可以继续使用旧配置。
+- Session 归档或终止后拒绝更新。
 
-## BFF 创建 Session
+## BFF 处理流程
 
-插件建立页面连接后调用：
+### 1. 加载 Agent 配置
 
-```text
-POST /api/v1/agent/sessions/{pageSessionId}/prepare
-```
+BFF 使用 `CLOUD_AGENT_AGENT_ID` 读取 Agent：
 
-BFF 使用固定 Agent 创建 Cloud Session：
+- 配置了 `CLOUD_AGENT_AGENT_VERSION`：读取指定版本。
+- 未配置版本：读取当前最新版本，并在创建 Session 时固定该数字版本。
+
+### 2. 创建 Cloud Session
 
 ```json
 {
   "agent": {
     "id": "agent_xxx",
-    "version": "latest"
+    "type": "agent",
+    "version": 12
   },
   "environment_id": "env_dev",
   "metadata": {
@@ -100,69 +99,100 @@ BFF 使用固定 Agent 创建 Cloud Session：
 }
 ```
 
-BFF 不再：
+Agent 版本固定后，读取的配置与 Session 使用的 Agent 快照一致。
 
-- 生成 `clientKey`
-- 克隆 Agent
-- 改写 Agent 的 `mcp_servers`
-- 在内存里维护 `clientKey -> sessionId`
+### 3. 构造 Session 专用 MCP 配置
 
-页面关闭时，BFF 只归档对应的 Cloud Session。
-
-## 工具调用参数
-
-模型看到的工具参数仍然只描述业务操作：
+BFF 从 Agent 原有 `mcp_servers` 中移除同名 `web_agent`，再追加：
 
 ```json
 {
-  "adapterId": "article-editor",
-  "targetId": "article.title",
-  "operation": "replace",
-  "value": "西湖的晨与暮"
+  "name": "web_agent",
+  "type": "http",
+  "url": "http://127.0.0.1:8245/api/v1/webmcp/mcp?sessionId=page-xxx",
+  "enabled": true
 }
 ```
 
-页面信息由 Cloud Session 到 MCP 连接自动绑定，不放进工具参数。
+如果 Agent 模板中已有 `web_agent` 配置，BFF 会保留 `credential_id`、Header 等非
+Session 字段，只替换 URL，并移除旧的 `session_binding`。
 
-## 安全边界
+其他 MCP Server 保持不变。
 
-`page_session_id` 是页面路由标识，不应被当作业务参数或长期凭证：
+BFF 同时完整替换 `web_agent` 对应的 `mcp_toolset`：
 
-- 不放进系统提示词、用户对话、模型工具参数。
-- 不在 Agent 管理后台写死。
-- WebAgent 没有该页面连接时返回 `SESSION_NOT_FOUND`。
-- 生产环境应在内网或 HTTPS 通道中访问 WebAgent。
+```json
+{
+  "type": "mcp_toolset",
+  "mcp_server_name": "web_agent",
+  "configs": [
+    {
+      "name": "page-agent-tool",
+      "enabled": true,
+      "permission_policy": { "type": "always_allow" }
+    },
+    {
+      "name": "ui.list_targets",
+      "enabled": true,
+      "permission_policy": { "type": "always_allow" }
+    },
+    {
+      "name": "ui.apply_patch",
+      "enabled": true,
+      "permission_policy": { "type": "always_allow" }
+    }
+  ]
+}
+```
 
-如果 Cloud Agent 和 WebAgent 跨安全域部署，还需增加每个 Cloud Session
-独立的短期 Bearer Token，通过 `session_binding.headers` 注入
-`Authorization`。Token 必须来自服务端凭证存储，不要放进
-`session.metadata`，因为 Session API 会返回 metadata。
+其他工具配置保持不变。
 
-## 已移除的临时方案
+### 4. 更新当前 Session
 
-以下方式不再使用：
+BFF 发送：
 
-- 固定 `?clientKey=web-agent`
-- 每个页面生成 `web-agent:<uuid>` 并克隆 Agent
-- 把固定页面 `sessionId` 写进管理后台
-- 通过模型参数传递 `sessionId`
+```json
+{
+  "agent": {
+    "mcp_servers": ["完整 mcp_servers 数组"],
+    "tools": ["完整 tools 数组"]
+  }
+}
+```
+
+两个数组必须在同一个请求中提交，因为 Cloud Agent 对它们执行完整替换。
+
+### 5. 更新失败处理
+
+如果 Session 创建成功但配置更新失败，BFF 立即归档新 Session，避免留下未绑定页面
+却可被继续调用的 Cloud Session。
+
+## 生命周期
+
+- 浏览器刷新后，OpenTiny 生成新的 `pageSessionId`。
+- 插件创建新的 Cloud Session。
+- BFF 用新页面 ID 更新新 Session 的 MCP URL。
+- 页面关闭时，BFF 归档对应 Cloud Session。
+- BFF 不再生成 `clientKey`，不再克隆 Agent，也不修改 Agent 模板。
+
+## 限制
+
+- Cloud Session 最多配置 20 个 MCP Server。
+- Agent 工具配置最多 128 项。
+- `page_session_id` 是路由标识，不应作为凭证。
+- Secret 使用 Cloud Agent Vault / `credential_id`，不要放入 Session metadata。
 
 ## 验证方法
 
-同时打开两个浏览器页面，并分别建立 Cloud Session：
+同时打开两个页面 A、B：
 
 ```text
-Cloud Session A -> /api/v1/webmcp/mcp?sessionId=page-A
-Cloud Session B -> /api/v1/webmcp/mcp?sessionId=page-B
+Session A 的 mcp_servers 配置中：
+  web_agent.url = ...?sessionId=page-A
+
+Session B 的 mcp_servers 配置中：
+  web_agent.url = ...?sessionId=page-B
 ```
 
-在页面 A 发起写入，结果只能进入页面 A；在页面 B 发起写入，结果只能进入页面 B。
-
-检查 WebAgent 状态：
-
-```text
-GET http://127.0.0.1:8245/api/v1/webmcp/ping
-```
-
-响应中的 `clientSessions` 应同时包含 `page-A` 和 `page-B`，并且不再出现
-`clientKeys`。
+在页面 A 发起写入只影响页面 A，页面 B 同理。Agent 模板和其他 Session 的配置不应
+发生变化。

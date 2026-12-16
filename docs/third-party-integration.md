@@ -22,12 +22,13 @@
 
 浏览器侧的通用页面工具、业务 UI Adapter、WebAgent 会话路由和页面写入已经可以独立工作，可以用普通 MCP Client 连接 WebAgent 验证。
 
-当前链路按 OpenTiny 的页面会话模型工作：浏览器 `WebMcpClient` 生成独立
-`sessionId`，BFF 把它写入 Cloud Session metadata，Cloud Agent 再通过
-`session_binding` 为每个 Session 建立独立 MCP 连接。
+当前链路按 Qoder Cloud Agents 的 Session 快照更新模型工作：浏览器 `WebMcpClient`
+生成独立 `sessionId`，BFF 创建 Cloud Session 后，显式更新该 Session 的
+`agent.mcp_servers` 和 `agent.tools`，把当前页面的具体 MCP URL 写入 Session 快照。
 
-接入前需要确认所使用的 Cloud Agent 版本包含 Session 级 MCP 绑定能力。旧版本会忽略
-`session_binding`，此时模型虽然能连接 WebAgent，但无法稳定定位到当前页面。
+接入前需要确认所使用的 Cloud Agent 版本支持在 Session 更新接口中提交
+`agent.mcp_servers` 和 `agent.tools`。旧版本会返回 400，BFF 会归档新 Session 并报告
+配置更新失败。
 
 不要把前端能连接 WebAgent 和 Cloud Agent 能调用 WebAgent 当成同一件事。
 
@@ -820,31 +821,29 @@ onUnmounted(() => {
 
 建议新建一个专用 Agent，不要直接挂到普通聊天用的通用 Agent 上。
 
-### MCP Servers
+### 基础 Agent
 
-在 Agent 的 MCP 配置中填写：
+Cloud Agent 管理后台只配置一个基础 Agent，例如模型、系统提示词、Skills 和其他
+MCP Server。
 
-```json
-[
-  {
-    "name": "web_agent",
-    "type": "http",
-    "url": "http://127.0.0.1:8245/api/v1/webmcp/mcp",
-    "session_binding": {
-      "query": {
-        "sessionId": "{{session.metadata.page_session_id}}"
-      }
-    },
-    "enabled": true
-  }
-]
+WebAgent MCP 由 BFF 在创建 Cloud Session 后写入该 Session 的独立配置快照：
+
+```text
+http://127.0.0.1:8245/api/v1/webmcp/mcp?sessionId=<当前页面sessionId>
 ```
 
-`session_binding` 会在每个 Cloud Session 建立 MCP 连接时解析。Cloud Agent 自动把
-当前页面的 `sessionId` 填入 query 参数，不需要第三方页面传 `clientKey`，也不需要
-管理员为每个用户单独配置。
+因此管理员不需要：
 
-Cloud Agent 和 WebAgent 不在同一台机器时，把 `127.0.0.1` 换成 Cloud Agent 可以访问的稳定内网地址。不要把会变化的开发机 DHCP 地址写进长期配置。
+- 配置 `session_binding`
+- 为每个用户复制 Agent
+- 在 URL 中写固定 `sessionId`
+- 把页面工具配置写入 Agent 模板
+
+Cloud Agent 需要支持 Session 更新接口完整替换 `agent.mcp_servers` 和
+`agent.tools`。BFF 会保留 Agent 原有的其他 MCP Server 和工具配置。
+
+Cloud Agent 和 WebAgent 不在同一台机器时，把 `WEB_AGENT_URL` 中的
+`127.0.0.1` 换成 Cloud Agent 可以访问的稳定内网地址。
 
 ### 系统提示词
 
@@ -941,10 +940,12 @@ Cloud Agent Token 只放在 BFF 服务端。浏览器只拿 BFF 的短期访问 
 3. WebAgent 返回当前页面独立的 `sessionId`。
 4. 插件请求 BFF 为这个页面创建 Cloud Session。
 5. BFF 把 `page_session_id=<页面 sessionId>` 写入 Cloud Session metadata。
-6. Cloud Agent 解析管理后台配置的 `session_binding`，创建当前 Session 专属的
-   MCP 连接。
-7. WebAgent 按 URL 中的 `sessionId` 找到当前页面，转发工具列表和工具调用。
-8. 浏览器执行 UI Adapter，再把 `success` 返回给 Cloud Agent。
+6. BFF 读取基础 Agent 配置，生成当前 Session 完整的 `mcp_servers` 和 `tools`。
+7. BFF 通过 Session 更新接口提交数组，WebAgent URL 写入当前页面的具体
+   `sessionId`。
+8. Cloud Agent 使用更新后的 Session 快照调用 WebAgent。
+9. WebAgent 按 URL 中的 `sessionId` 找到当前页面，转发工具列表和工具调用。
+10. 浏览器执行 UI Adapter，再把 `success` 返回给 Cloud Agent。
 
 页面刷新后 OpenTiny 会生成新的 `sessionId`，插件会创建新的 Cloud Session 和 MCP
 连接。旧会话由 BFF 归档。这个流程天然支持同一站点同时打开多个标签页，不需要再
@@ -999,8 +1000,8 @@ GET http://127.0.0.1:8245/api/v1/webmcp/tools?sessionId=<当前页面sessionId>
 
 常见原因有三个：
 
-1. Cloud Agent 版本不支持 Session 级 MCP 绑定，或没有执行 `session_binding`。
-2. 管理后台没有把 WebAgent 加入 Agent 的 `mcp_servers`。
+1. Cloud Agent 版本不支持 Session 更新 `agent.mcp_servers` 和 `agent.tools`。
+2. BFF 创建 Session 后的 MCP 配置更新失败，Session 被归档。
 3. 模型没有调用 `ui.list_targets`，直接退回到 `Write`。
 
 先检查管理后台配置和系统提示词，再检查 Cloud Agent 的 MCP 运行日志。不要通过手工复制文章内容来绕过这个问题，否则链路没有被真正验证。
@@ -1011,8 +1012,8 @@ Cloud Agent 连到了 BFF，但 BFF 没有找到对应的页面。检查：
 
 - 页面是否已经打开
 - 页面插件是否初始化完成
-- Cloud Agent 是否配置了 `session_binding.query.sessionId`
-- Cloud Session metadata 中是否有 `page_session_id`
+- BFF 是否成功更新了当前 Cloud Session 的 WebAgent MCP URL
+- 更新后的 URL 是否包含当前页面的 `sessionId`
 - Cloud Agent 和浏览器是否连接到同一个 WebAgent 实例
 - BFF 是否刚重启过，而页面还没有重新加载
 
@@ -1043,8 +1044,8 @@ Cloud Session；等页面连接完成，再检查 `clientSessions` 中是否出�
 - React/Vue/Angular 的 `apply` 更新的是业务状态，不是只改 DOM。
 - Adapter 和 local tool 在组件卸载时注销。
 - 页面切换不会重复初始化插件。
-- Cloud Agent 的 MCP 配置使用 `session_binding`，没有固定 `clientKey` 或固定
-  `sessionId`。
+- BFF 能成功更新当前 Cloud Session 的 `agent.mcp_servers` 和 `agent.tools`。
+- Session 快照中的 WebAgent URL 包含当前页面 `sessionId`。
 - BFF 的 `CORS_ORIGINS` 包含生产域名。
 - Cloud Agent Token 没有进入前端打包产物。
 - 已经在真实 Cloud Agent MCP 运行时上验证了 `ui.list_targets` 和 `ui.apply_patch`。

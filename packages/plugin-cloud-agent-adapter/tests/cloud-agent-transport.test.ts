@@ -41,6 +41,11 @@ describe('CloudAgentTransport', () => {
                 encoder.encode('event: delta\ndata: {"text":"西湖"}\n\n')
               )
               controller.enqueue(
+                encoder.encode(
+                  'event: process\ndata: {"id":"step-1","kind":"tool_call","title":"调用工具：ui.apply_patch","input":{"targetId":"article.title"},"createdAt":"2026-12-16T00:00:00.000Z"}\n\n'
+                )
+              )
+              controller.enqueue(
                 encoder.encode('event: done\ndata: {"content":"西湖冬景"}\n\n')
               )
               controller.close()
@@ -88,6 +93,17 @@ describe('CloudAgentTransport', () => {
       type: 'assistant.delta',
       runId: 'run-1',
       delta: '西湖'
+    })
+    expect(events).toContainEqual({
+      type: 'process',
+      runId: 'run-1',
+      step: {
+        id: 'step-1',
+        kind: 'tool_call',
+        title: '调用工具：ui.apply_patch',
+        input: { targetId: 'article.title' },
+        createdAt: '2026-12-16T00:00:00.000Z'
+      }
     })
     expect(events).toContainEqual({
       type: 'assistant.completed',
