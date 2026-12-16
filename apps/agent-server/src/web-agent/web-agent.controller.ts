@@ -1,4 +1,5 @@
 import { All, Controller, Get, Inject, Post, Query, Req, Res } from '@nestjs/common'
+import { randomUUID } from 'node:crypto'
 import type { Request, Response } from 'express'
 import { WebAgentService } from './web-agent.service.js'
 
@@ -8,20 +9,13 @@ export class WebAgentController {
 
   @Get('ping')
   ping() {
-    return this.webAgent.info()
+    return this.webAgent.ping()
   }
 
   @Get('sse')
   async sse(@Req() request: Request, @Res() response: Response) {
     const sessionId = this.resolveSession(request)
     if (sessionId) {
-      if (!this.webAgent.hasClient(sessionId)) {
-        response.status(404).json({
-          error: 'SESSION_NOT_FOUND',
-          message: `当前没有页面会话 sessionId=${sessionId}`
-        })
-        return
-      }
       this.attachSession(request, sessionId)
       await this.webAgent.handles.handleSseInspector(
         request,
@@ -44,19 +38,18 @@ export class WebAgentController {
 
   @All('mcp')
   async mcp(@Req() request: Request, @Res() response: Response) {
-    response.setHeader('X-MCP-Request-ID', crypto.randomUUID())
+    response.setHeader('X-MCP-Request-ID', randomUUID())
+    response.setHeader('X-Processing-Start', String(Date.now()))
+    response.setHeader(
+      'X-MCP-Method',
+      typeof request.body?.method === 'string' ? request.body.method : request.method
+    )
     const sessionId = this.resolveSession(request)
-    if (sessionId && !this.webAgent.hasClient(sessionId)) {
-      response.status(404).json({
-        error: 'SESSION_NOT_FOUND',
-        message: `当前没有页面会话 sessionId=${sessionId}`
-      })
-      return
-    }
     if (sessionId) {
       this.attachSession(request, sessionId)
       await this.webAgent.handles.handleStreamInspector(request, response)
     } else {
+      this.ensureStreamSessionId(request)
       await this.webAgent.handles.handleStreamRequest(request, response)
     }
   }
@@ -102,8 +95,15 @@ export class WebAgentController {
 
   @Get('client')
   client(@Query('sessionId') sessionId: string) {
-    const entry = this.webAgent.handles.clients[sessionId]
-    if (!entry) {
+    if (typeof sessionId !== 'string' || !sessionId.trim()) {
+      return {
+        status: 400,
+        error: 'MISSING_SESSION_ID',
+        message: 'sessionId is required'
+      }
+    }
+    const client = this.webAgent.findClient(sessionId)
+    if (!client) {
       return {
         status: 404,
         error: 'SESSION_NOT_FOUND',
@@ -113,10 +113,10 @@ export class WebAgentController {
     return {
       status: 0,
       data: {
-        sessionId,
-        user: entry.user,
-        device: entry.device,
-        type: entry.type
+        sessionId: client.sessionId,
+        user: client.info.user,
+        device: client.info.device,
+        type: client.info.type
       }
     }
   }
@@ -126,6 +126,16 @@ export class WebAgentController {
       return request.query.sessionId.trim() || undefined
     }
     return undefined
+  }
+
+  private ensureStreamSessionId(request: Request): void {
+    if (
+      request.header('stream-session-id')?.trim() ||
+      request.header('mcp-session-id')?.trim()
+    ) {
+      return
+    }
+    request.headers['stream-session-id'] = randomUUID()
   }
 
   private attachSession(request: Request, sessionId: string): void {

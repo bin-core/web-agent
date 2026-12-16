@@ -115,3 +115,6 @@ page, see [第三方页面接入指南](docs/third-party-integration.md).
 
 For the production multi-user MCP binding design, see
 [多用户 WebAgent MCP 绑定设计](docs/multi-user-mcp-design.md).
+
+For the implemented OpenTiny WebAgent API behavior, see
+[WebAgent API 兼容说明](docs/web-agent-api-compatibility.md).

@@ -1,6 +1,5 @@
 import { init } from '@web-agent/plugin'
 import { FixtureAgentTransport } from '@web-agent/plugin-core'
-import './styles.css'
 
 const title = requiredElement<HTMLInputElement>('#article-title')
 const body = requiredElement<HTMLTextAreaElement>('#article-body')
