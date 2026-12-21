@@ -3,7 +3,8 @@ import type {
   AgentMessageInput,
   AgentProcessStep,
   AgentTransportEvent,
-  LocalToolDefinition
+  LocalToolDefinition,
+  PageToolsMode
 } from '@web-agent/plugin-contracts'
 import type { AgentTransport } from '@web-agent/plugin-core'
 import { OpenTinyPageBridge } from '@web-agent/plugin-opentiny-adapter'
@@ -23,6 +24,7 @@ export class CloudAgentTransport implements AgentTransport {
   private bffToken: string | undefined
   private activeRun: AbortController | undefined
   private pendingTools: LocalToolDefinition[] = []
+  private pageToolsMode: PageToolsMode = 'hybrid'
 
   constructor(private readonly options: CloudAgentTransportOptions) {
     this.fetchImpl = options.fetch ?? globalThis.fetch.bind(globalThis)
@@ -30,9 +32,10 @@ export class CloudAgentTransport implements AgentTransport {
 
   async connect(config: AgentConnectConfig): Promise<void> {
     this.bffToken = config.credential
+    this.pageToolsMode = config.pageToolsMode ?? 'hybrid'
     this.bridge = new OpenTinyPageBridge({
       endpoint: config.endpoint,
-      genericPageTool: config.pageToolsMode !== 'adapter',
+      genericPageTool: this.pageToolsMode !== 'adapter',
       ...(this.options.webAgentToken ? { token: this.options.webAgentToken } : {})
     })
     this.bridge.updateLocalTools(this.pendingTools)
@@ -42,7 +45,8 @@ export class CloudAgentTransport implements AgentTransport {
       const response = await this.request(
         `/sessions/${encodeURIComponent(this.pageSessionId)}/prepare`,
         {
-          method: 'POST'
+          method: 'POST',
+          body: JSON.stringify({ pageToolsMode: this.pageToolsMode })
         }
       )
       if (!response.ok) {
@@ -72,7 +76,8 @@ export class CloudAgentTransport implements AgentTransport {
         signal: this.activeRun.signal,
         body: JSON.stringify({
           message: input.text,
-          sessionId: this.pageSessionId
+          sessionId: this.pageSessionId,
+          pageToolsMode: this.pageToolsMode
         })
       })
 

@@ -71,6 +71,7 @@ describe('CloudAgentTransport', () => {
       appId: 'editor',
       endpoint: 'https://web-agent.example.com/mcp',
       locale: 'zh-CN',
+      pageToolsMode: 'generic',
       credential: 'bff-token'
     })
     await transport.sendMessage({ text: '生成西湖冬景', runId: 'run-1' })
@@ -88,7 +89,18 @@ describe('CloudAgentTransport', () => {
       String(input).endsWith('/prepare')
     )
     const prepareInit = prepareCall?.[1] as RequestInit | undefined
-    expect(prepareInit?.body).toBeUndefined()
+    expect(JSON.parse(String(prepareInit?.body))).toEqual({
+      pageToolsMode: 'generic'
+    })
+    const chatCall = fetchMock.mock.calls.find(([input]) =>
+      String(input).endsWith('/chat/stream')
+    )
+    const chatInit = chatCall?.[1] as RequestInit | undefined
+    expect(JSON.parse(String(chatInit?.body))).toEqual({
+      message: '生成西湖冬景',
+      sessionId: 'page-session-1',
+      pageToolsMode: 'generic'
+    })
     expect(events).toContainEqual({
       type: 'assistant.delta',
       runId: 'run-1',

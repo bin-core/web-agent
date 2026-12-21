@@ -57,4 +57,27 @@ describe('buildSessionAgentUpdate', () => {
       )
     ).toThrow('MCP Server 数量超过上限 20')
   })
+
+  it('exposes only the generic page tool in generic mode', () => {
+    const update = buildSessionAgentUpdate(
+      { id: 'agent-1', version: 1, tools: [], mcp_servers: [] },
+      'page-1',
+      'http://127.0.0.1:8245/api/v1/webmcp/mcp',
+      'generic'
+    )
+
+    expect(update.tools).toEqual([
+      {
+        type: 'mcp_toolset',
+        mcp_server_name: 'web_agent',
+        configs: [
+          {
+            name: 'page-agent-tool',
+            enabled: true,
+            permission_policy: { type: 'always_allow' }
+          }
+        ]
+      }
+    ])
+  })
 })

@@ -9,7 +9,12 @@ import {
   type AgentServerConfig,
   loadServerConfig
 } from '../config/server-config.js'
-import { buildSessionAgentUpdate, type CloudAgentConfigSnapshot } from './session-mcp.js'
+import {
+  buildSessionAgentUpdate,
+  normalizePageToolsMode,
+  type CloudAgentConfigSnapshot,
+  type PageToolsMode
+} from './session-mcp.js'
 
 export type StreamAgentRequest = {
   message: string
@@ -17,6 +22,7 @@ export type StreamAgentRequest = {
   tenantId?: string
   appId?: string
   locale?: string
+  pageToolsMode?: PageToolsMode
 }
 
 export type AgentProcessStep = {
@@ -45,6 +51,7 @@ type CloudSession = {
 
 type Binding = {
   sessionId: string
+  pageToolsMode: PageToolsMode
 }
 
 @Injectable()
@@ -78,9 +85,12 @@ export class AgentService {
     return this.config
   }
 
-  async preparePageSession(pageSessionId: string): Promise<string> {
+  async preparePageSession(
+    pageSessionId: string,
+    pageToolsMode: PageToolsMode = 'hybrid'
+  ): Promise<string> {
     this.assertConfigured()
-    const binding = await this.getOrCreateBinding(pageSessionId)
+    const binding = await this.getOrCreateBinding(pageSessionId, pageToolsMode)
     return binding.sessionId
   }
 
@@ -93,7 +103,10 @@ export class AgentService {
   ): Promise<string> {
     this.assertConfigured()
     const client = this.requireClient()
-    const binding = await this.getOrCreateBinding(request.sessionId)
+    const binding = await this.getOrCreateBinding(
+      request.sessionId,
+      normalizePageToolsMode(request.pageToolsMode)
+    )
     const streamAbort = new AbortController()
     const combinedSignal = AbortSignal.any([signal, streamAbort.signal])
     let content = ''
@@ -245,11 +258,14 @@ export class AgentService {
       .catch(() => undefined)
   }
 
-  private getOrCreateBinding(pageSessionId: string): Promise<Binding> {
+  private getOrCreateBinding(
+    pageSessionId: string,
+    pageToolsMode: PageToolsMode = 'hybrid'
+  ): Promise<Binding> {
     const existing = this.bindings.get(pageSessionId)
     if (existing) return existing
 
-    const pending = this.createBinding(pageSessionId).catch((error) => {
+    const pending = this.createBinding(pageSessionId, pageToolsMode).catch((error) => {
       this.bindings.delete(pageSessionId)
       throw error
     })
@@ -257,7 +273,10 @@ export class AgentService {
     return pending
   }
 
-  private async createBinding(pageSessionId: string): Promise<Binding> {
+  private async createBinding(
+    pageSessionId: string,
+    pageToolsMode: PageToolsMode
+  ): Promise<Binding> {
     const client = this.requireClient()
     const agentId = this.config.cloudAgent.agentId
     if (!agentId) throw new Error('Cloud Agent 未配置 CLOUD_AGENT_AGENT_ID')
@@ -265,7 +284,8 @@ export class AgentService {
     const sessionAgentUpdate = buildSessionAgentUpdate(
       baseAgent,
       pageSessionId,
-      this.config.webAgent.url
+      this.config.webAgent.url,
+      pageToolsMode
     )
     const environmentId = await this.getOrCreateEnvironment()
     const session = await client.post<CloudSession>(
@@ -306,7 +326,7 @@ export class AgentService {
         { cause: error }
       )
     }
-    return { sessionId }
+    return { sessionId, pageToolsMode }
   }
 
   private async loadBaseAgent(agentId: string): Promise<CloudAgentConfigSnapshot> {

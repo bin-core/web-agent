@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common'
 import type { Request, Response } from 'express'
 import { AgentService, type StreamAgentRequest } from './agent.service.js'
+import { normalizePageToolsMode } from './session-mcp.js'
 
 @Controller('api/v1/agent')
 export class AgentController {
@@ -84,7 +85,11 @@ export class AgentController {
   }
 
   @Post('sessions/:sessionId/prepare')
-  async prepareSession(@Param('sessionId') sessionId: string, @Req() request: Request) {
+  async prepareSession(
+    @Param('sessionId') sessionId: string,
+    @Body() body: { pageToolsMode?: unknown },
+    @Req() request: Request
+  ) {
     this.assertAuthorized(request)
     if (!sessionId.trim()) {
       throw new BadRequestException('sessionId 不能为空')
@@ -93,7 +98,10 @@ export class AgentController {
       throw new BadRequestException('sessionId 不能超过 256 个字符')
     }
     try {
-      const cloudAgentSessionId = await this.agentService.preparePageSession(sessionId)
+      const cloudAgentSessionId = await this.agentService.preparePageSession(
+        sessionId,
+        normalizePageToolsMode(body?.pageToolsMode)
+      )
       return { sessionId: cloudAgentSessionId }
     } catch (error) {
       throw new BadGatewayException(

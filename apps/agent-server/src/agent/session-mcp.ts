@@ -2,7 +2,13 @@ const WEB_AGENT_SERVER_NAME = 'web_agent'
 const MAX_MCP_SERVERS = 20
 const MAX_TOOLS = 128
 
-const WEB_AGENT_TOOLS = ['page-agent-tool', 'ui.list_targets', 'ui.apply_patch'] as const
+export type PageToolsMode = 'generic' | 'adapter' | 'hybrid'
+
+const WEB_AGENT_TOOLS: Record<PageToolsMode, readonly string[]> = {
+  generic: ['page-agent-tool'],
+  adapter: ['ui.list_targets', 'ui.apply_patch'],
+  hybrid: ['page-agent-tool', 'ui.list_targets', 'ui.apply_patch']
+}
 
 export type CloudAgentConfigSnapshot = {
   id: string
@@ -22,10 +28,17 @@ export function buildWebAgentMcpUrl(baseUrl: string, pageSessionId: string): str
   return url.toString()
 }
 
+export function normalizePageToolsMode(value: unknown): PageToolsMode {
+  return value === 'generic' || value === 'adapter' || value === 'hybrid'
+    ? value
+    : 'hybrid'
+}
+
 export function buildSessionAgentUpdate(
   agent: CloudAgentConfigSnapshot,
   pageSessionId: string,
-  webAgentBaseUrl: string
+  webAgentBaseUrl: string,
+  pageToolsMode: PageToolsMode = 'hybrid'
 ): SessionAgentUpdate {
   if (!webAgentBaseUrl.trim()) {
     throw new Error('WEB_AGENT_URL 未配置，无法为 Session 设置 WebAgent MCP')
@@ -79,7 +92,7 @@ export function buildSessionAgentUpdate(
     ...(existingToolset ?? {}),
     type: 'mcp_toolset',
     mcp_server_name: WEB_AGENT_SERVER_NAME,
-    configs: WEB_AGENT_TOOLS.map((name) => ({
+    configs: WEB_AGENT_TOOLS[pageToolsMode].map((name) => ({
       name,
       enabled: true,
       permission_policy: { type: 'always_allow' }
