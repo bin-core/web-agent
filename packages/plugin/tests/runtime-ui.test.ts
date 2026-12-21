@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { FixtureAgentTransport, PluginRuntime } from '@web-agent/plugin-core'
+import {
+  FixtureAgentTransport,
+  PluginRuntime,
+  type AgentTransport
+} from '@web-agent/plugin-core'
 import { HostBridge } from '@web-agent/plugin-host-bridge'
 
 describe('runtime UI integration', () => {
@@ -102,6 +106,89 @@ describe('runtime UI integration', () => {
         })
       ])
     )
+    await runtime.destroy()
+  })
+
+  it('updates duplicate process steps in place instead of creating duplicate keys', async () => {
+    let subscriber: Parameters<AgentTransport['subscribe']>[0] | undefined
+    const transport: AgentTransport = {
+      async connect() {},
+      updateLocalTools() {},
+      async sendMessage(input) {
+        subscriber?.({
+          type: 'process',
+          runId: input.runId,
+          step: {
+            id: 'tool-result-call-duplicate',
+            kind: 'tool_result',
+            title: '工具完成：Bash',
+            output: 'first',
+            createdAt: '2026-12-17T00:00:00.000Z'
+          }
+        })
+        subscriber?.({
+          type: 'process',
+          runId: input.runId,
+          step: {
+            id: 'tool-result-call-duplicate',
+            kind: 'tool_result',
+            title: '工具完成：Bash',
+            output: 'compacted',
+            createdAt: '2026-12-17T00:00:01.000Z'
+          }
+        })
+        subscriber?.({
+          type: 'assistant.completed',
+          runId: input.runId,
+          content: '完成'
+        })
+      },
+      async cancel() {},
+      subscribe(listener) {
+        subscriber = listener
+        return () => {
+          subscriber = undefined
+        }
+      },
+      async disconnect() {}
+    }
+    const runtime = new PluginRuntime({
+      config: {
+        tenantId: 'tenant-a',
+        appId: 'editor',
+        locale: 'zh-CN',
+        pageToolsMode: 'generic',
+        agentEndpoint: 'http://localhost:3000/api/v1/webmcp/mcp',
+        auth: { apiKey: 'test' },
+        limits: {
+          toolTimeoutMs: 30_000,
+          maxPatchBytes: 262_144,
+          maxMessageChars: 20_000
+        }
+      },
+      transport,
+      hostBridge: new HostBridge({
+        limits: {
+          toolTimeoutMs: 30_000,
+          maxPatchBytes: 262_144,
+          maxMessageChars: 20_000
+        }
+      })
+    })
+
+    await runtime.initialize()
+    await runtime.sendMessage('执行测试')
+
+    const assistant = [...runtime.getSnapshot().messages]
+      .reverse()
+      .find((message) => message.role === 'assistant')
+    expect(assistant?.process).toEqual([
+      expect.objectContaining({
+        id: 'tool-result-call-duplicate',
+        output: 'compacted'
+      })
+    ])
+
     await runtime.destroy()
   })
 })

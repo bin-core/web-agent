@@ -368,9 +368,13 @@ export class PluginRuntime {
     if (index < 0) return
     const current = messages[index]
     if (!current) return
+    const process = [...(current.process ?? [])]
+    const existing = process.findIndex((item) => item.id === step.id)
+    if (existing >= 0) process[existing] = step
+    else process.push(step)
     messages[index] = {
       ...current,
-      process: [...(current.process ?? []), step]
+      process
     }
     this.updateSnapshot({ messages })
   }

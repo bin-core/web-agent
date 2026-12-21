@@ -26,6 +26,7 @@ export function ProcessTimeline({ steps, streaming }: ProcessTimelineProps) {
 
 function ProcessStep({ step }: { step: AgentProcessStep }) {
   const label = kindLabel(step)
+  const title = readableTitle(step)
   const inputPreview = step.input !== undefined ? compactPreview(step.input) : ''
   const outputPreview = step.output ? compactPreview(step.output) : ''
   return (
@@ -38,13 +39,13 @@ function ProcessStep({ step }: { step: AgentProcessStep }) {
       <div className="wa-process-body">
         <div className="wa-process-heading">
           <span className="wa-process-kind">{label}</span>
-          <p className="wa-process-title">{step.title}</p>
+          <p className="wa-process-title">{title}</p>
         </div>
         {step.content ? <p className="wa-process-content">{step.content}</p> : null}
         {step.input !== undefined ? (
           <details className="wa-process-payload">
             <summary>
-              <span>查看参数</span>
+              <span className="wa-process-disclosure-label">参数</span>
               {inputPreview ? (
                 <span className="wa-process-preview">{inputPreview}</span>
               ) : null}
@@ -55,7 +56,9 @@ function ProcessStep({ step }: { step: AgentProcessStep }) {
         {step.output ? (
           <details className="wa-process-output" open={Boolean(step.isError)}>
             <summary>
-              <span>{step.isError ? '查看错误' : '查看输出'}</span>
+              <span className="wa-process-disclosure-label">
+                {step.isError ? '错误' : '输出'}
+              </span>
               {outputPreview ? (
                 <span className="wa-process-preview">{outputPreview}</span>
               ) : null}
@@ -68,16 +71,27 @@ function ProcessStep({ step }: { step: AgentProcessStep }) {
   )
 }
 
+function readableTitle(step: AgentProcessStep): string {
+  const title = step.title.trim()
+  if (step.kind === 'tool_call') {
+    return title.replace(/^调用工具[：:]\s*/, '') || title
+  }
+  if (step.kind === 'tool_result') {
+    return title.replace(/^工具(?:完成|失败)[：:]\s*/, '') || title
+  }
+  return title
+}
+
 function kindLabel(step: AgentProcessStep): string {
   switch (step.kind) {
     case 'thinking':
       return '思考'
     case 'tool_call':
-      return '工具调用'
+      return '工具'
     case 'tool_result':
-      return step.isError ? '工具失败' : '工具结果'
+      return step.isError ? '失败' : '完成'
     default:
-      return '执行'
+      return '状态'
   }
 }
 

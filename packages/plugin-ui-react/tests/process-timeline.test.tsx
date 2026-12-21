@@ -49,6 +49,12 @@ describe('ProcessTimeline', () => {
     expect(container.querySelectorAll('.wa-process-step')).toHaveLength(3)
     expect(container.textContent).toContain('模型开始分析任务')
     expect(container.textContent).toContain('article.title')
+    expect(
+      [...container.querySelectorAll('.wa-process-kind')].map((node) => node.textContent)
+    ).toEqual(['思考', '工具', '完成'])
+    expect(
+      [...container.querySelectorAll('.wa-process-title')].map((node) => node.textContent)
+    ).toEqual(['模型思考', 'web_agent / ui.apply_patch', 'web_agent / ui.apply_patch'])
     expect(container.querySelector('.wa-process-output pre')?.textContent).toBe(
       '{"success":true}'
     )
