@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Web Agent 文档'
+  short_description: '查阅 Web Agent 插件接入、配置与排障文档'
+  default_prompt: '使用 $web-agent-doc 查阅 Web Agent 插件接入文档并回答我的问题。'

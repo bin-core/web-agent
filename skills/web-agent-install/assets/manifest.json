@@ -1,0 +1,8 @@
+{
+  "name": "@web-agent/plugin",
+  "version": "0.1.0",
+  "global": "WebAgentPlugin",
+  "file": "web-agent-plugin.umd.js",
+  "bytes": 1243297,
+  "sha256": "46dc8fb77960e5e47e0904edaa6e9ff4ec695214994da1a46310ae82ef635a11"
+}

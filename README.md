@@ -93,6 +93,29 @@ The playground opens at the URL printed by Vite. Try:
 The host adapter may use selectors internally. The Agent receives only
 `adapterId` and target metadata and cannot inject selectors or executable code.
 
+## Third-Party Integration Skills
+
+The third-party integration pack contains two skills:
+
+- `web-agent-install`: install and verify the plugin in a target project
+- `web-agent-doc`: read the bundled integration, framework, security, backend,
+  compatibility, and troubleshooting documentation
+
+The source is under [skills](skills).
+
+Rebuild the UMD asset and distribution ZIP with:
+
+```bash
+pnpm build:plugin-skill
+```
+
+This updates:
+
+- `skills/web-agent-install/assets/web-agent-plugin.umd.js`
+- `skills/web-agent-install/assets/manifest.json`
+- `skills/web-agent-doc/references/*.md`
+- `artifacts/web-agent-skills.zip`
+
 ## Packages
 
 - `@web-agent/plugin-contracts`: Versioned schemas and public types.

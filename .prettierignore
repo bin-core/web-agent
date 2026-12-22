@@ -5,3 +5,5 @@ coverage/
 .specify/
 .agents/
 pnpm-lock.yaml
+artifacts/
+skills/*/assets/*.umd.js

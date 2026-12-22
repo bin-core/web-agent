@@ -10,6 +10,7 @@
   },
   "scripts": {
     "build": "turbo run build",
+    "build:plugin-skill": "pnpm --filter @web-agent/plugin build && node scripts/build-plugin-skill.mjs",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "clean": "turbo run clean",
     "dev": "turbo run dev --continue",
