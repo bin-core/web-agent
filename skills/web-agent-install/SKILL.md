@@ -33,13 +33,21 @@ mode explicitly in generated integration code.
 
 ## Gather integration values
 
-Reuse values already present in the target project. Otherwise obtain:
+Reuse deployment values already present in the target project. Same-origin
+installations must use the plugin defaults without asking the end user for
+network addresses:
 
-- `tenantId` and `appId`
-- `agentEndpoint`, usually the WebAgent MCP URL ending in
-  `/api/v1/webmcp/mcp`
-- `cloudAgent.bffBaseUrl`, usually `/api/v1/agent` or the absolute BFF URL
-- the host-provided way to obtain a short-lived BFF token
+- `agentEndpoint`: `/api/v1/webmcp/mcp`
+- `cloudAgent.bffBaseUrl`: `/api/v1/agent`
+
+Read existing build environment variables, reverse-proxy configuration, or
+runtime configuration before overriding either default. Only ask the
+integrating developer when the deployment is cross-origin or the required path
+cannot be inferred.
+
+The host application still provides `tenantId`, `appId`, and the authenticated
+endpoint that returns a short-lived BFF token. These are application deployment
+settings, not inputs shown to page users.
 
 Never put the Cloud Agent bearer token in browser code. If the page already has
 an authenticated endpoint that mints a plugin token, use `auth.tokenProvider`

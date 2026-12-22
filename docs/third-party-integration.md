@@ -72,11 +72,13 @@ Cloud Agent 调用 ui.apply_patch
 向平台管理员确认下面几项：
 
 - UMD 文件地址，例如 `https://cdn.example.com/web-agent-plugin.umd.js`
-- Cloud Agent BFF 地址，例如 `https://api.example.com/api/v1/agent`
-- WebAgent 地址，例如 `https://api.example.com/api/v1/webmcp/mcp`
 - `tenantId`
 - `appId`
 - 获取 BFF 访问 Token 的方式
+
+同源部署默认使用 `/api/v1/agent` 和 `/api/v1/webmcp/mcp`，不需要向页面用户
+收集这两个地址。只有 BFF、WebAgent 或页面部署在不同域名或使用自定义路径时，
+才由项目的构建配置、网关配置或运行时配置覆盖。
 
 生产环境里，`tenantId` 和 `appId` 不要随便换。它们会和租户能力、日志、缓存以及后台 Agent 配置对应起来。
 
@@ -121,14 +123,8 @@ Cloud Agent 调用 ui.apply_patch
         title: '内容智能助手',
         pageToolsMode: 'hybrid',
 
-        agentEndpoint: 'http://127.0.0.1:8245/api/v1/webmcp/mcp',
-
         auth: {
           tokenProvider: getPluginToken
-        },
-
-        cloudAgent: {
-          bffBaseUrl: 'http://127.0.0.1:8245/api/v1/agent'
         }
       })
 
@@ -197,14 +193,8 @@ Cloud Agent 调用 ui.apply_patch
         title: '内容智能助手',
         pageToolsMode: 'adapter',
 
-        agentEndpoint: 'http://127.0.0.1:8245/api/v1/webmcp/mcp',
-
         auth: {
           tokenProvider: getPluginToken
-        },
-
-        cloudAgent: {
-          bffBaseUrl: 'http://127.0.0.1:8245/api/v1/agent'
         }
       })
 
@@ -295,12 +285,12 @@ Cloud Agent 调用 ui.apply_patch
 | `appId`                    | 是   | 业务应用标识，同一个租户下保持唯一              |
 | `locale`                   | 否   | 语言，默认 `zh-CN`                              |
 | `title`                    | 否   | 悬浮助手标题，默认“Web Agent”                   |
-| `agentEndpoint`            | 是   | 浏览器连接 WebAgent 的地址                      |
+| `agentEndpoint`            | 否   | 默认 `/api/v1/webmcp/mcp`，可覆盖               |
 | `manifestEndpoint`         | 否   | 租户能力清单地址。不填时使用空能力集            |
 | `mountElement`             | 否   | 插件挂载位置，默认 `document.body`              |
 | `pageToolsMode`            | 否   | `generic`、`adapter` 或 `hybrid`，默认 `hybrid` |
 | `auth`                     | 是   | 请求 BFF 使用的凭据配置                         |
-| `cloudAgent.bffBaseUrl`    | 是   | Cloud Agent BFF 地址，不包含租户和 Session 参数 |
+| `cloudAgent.bffBaseUrl`    | 否   | 默认 `/api/v1/agent`，可覆盖                    |
 | `cloudAgent.webAgentToken` | 否   | WebAgent 开启鉴权时使用的短期 Token             |
 | `limits`                   | 否   | 消息长度、工具超时和单次写入大小限制            |
 
@@ -413,12 +403,8 @@ export function ArticlePage() {
       tenantId: 'tenant-a',
       appId: 'article-editor',
       pageToolsMode: 'hybrid',
-      agentEndpoint: 'http://127.0.0.1:8245/api/v1/webmcp/mcp',
       auth: {
         tokenProvider: () => fetchPluginToken()
-      },
-      cloudAgent: {
-        bffBaseUrl: 'http://127.0.0.1:8245/api/v1/agent'
       }
     })
 
@@ -540,12 +526,8 @@ export function useWebAgentArticle() {
       tenantId: 'tenant-a',
       appId: 'article-editor',
       pageToolsMode: 'hybrid',
-      agentEndpoint: 'http://127.0.0.1:8245/api/v1/webmcp/mcp',
       auth: {
         tokenProvider: () => getPluginToken()
-      },
-      cloudAgent: {
-        bffBaseUrl: 'http://127.0.0.1:8245/api/v1/agent'
       }
     })
 

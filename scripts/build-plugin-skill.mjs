@@ -57,10 +57,14 @@ for (const file of [
 
 fs.mkdirSync(artifacts, { recursive: true })
 fs.rmSync(archive, { force: true })
-const zipped = spawnSync('zip', ['-qr', archive, 'web-agent-install', 'web-agent-doc'], {
-  cwd: path.join(root, 'skills'),
-  stdio: 'inherit'
-})
+const zipped = spawnSync(
+  'zip',
+  ['-qr', archive, 'README.md', 'web-agent-install', 'web-agent-doc'],
+  {
+    cwd: path.join(root, 'skills'),
+    stdio: 'inherit'
+  }
+)
 if (zipped.error) throw zipped.error
 if (zipped.status !== 0) {
   throw new Error(`zip exited with status ${zipped.status ?? 'unknown'}`)

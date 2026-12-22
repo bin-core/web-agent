@@ -11,10 +11,10 @@ describe('plugin contracts', () => {
     const config = pluginConfigSchema.parse({
       tenantId: 'tenant-a',
       appId: 'editor',
-      agentEndpoint: 'http://localhost:3000/api/v1/webmcp/mcp',
       auth: { apiKey: 'test' }
     })
 
+    expect(config.agentEndpoint).toBe('/api/v1/webmcp/mcp')
     expect(config.locale).toBe('zh-CN')
     expect(config.pageToolsMode).toBe('hybrid')
     expect(config.limits.maxPatchBytes).toBe(262_144)

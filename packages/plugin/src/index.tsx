@@ -8,7 +8,11 @@ import type {
   PluginLimits,
   UiAdapter
 } from '@web-agent/plugin-contracts'
-import { pluginConfigSchema } from '@web-agent/plugin-contracts'
+import {
+  DEFAULT_CLOUD_AGENT_BFF_BASE_URL,
+  DEFAULT_WEB_AGENT_ENDPOINT,
+  pluginConfigSchema
+} from '@web-agent/plugin-contracts'
 import type { CapabilityProvider } from '@web-agent/plugin-core'
 import { PluginRuntime } from '@web-agent/plugin-core'
 import type { AgentTransport } from '@web-agent/plugin-core'
@@ -29,9 +33,10 @@ import type { Root } from 'react-dom/client'
 
 export type WebAgentPluginConfig = Omit<
   PluginConfig,
-  'auth' | 'limits' | 'pageToolsMode'
+  'auth' | 'limits' | 'pageToolsMode' | 'agentEndpoint'
 > & {
   auth: AuthConfig
+  agentEndpoint?: string
   limits?: PluginLimits
   pageToolsMode?: PageToolsMode
   title?: string
@@ -52,7 +57,10 @@ export class WebAgentPluginInstance {
 
   constructor(config: WebAgentPluginConfig) {
     const normalized = {
-      ...pluginConfigSchema.parse(config),
+      ...pluginConfigSchema.parse({
+        ...config,
+        agentEndpoint: config.agentEndpoint?.trim() || DEFAULT_WEB_AGENT_ENDPOINT
+      }),
       auth: config.auth
     }
     const hostBridge = new HostBridge({ limits: normalized.limits })
@@ -70,10 +78,11 @@ export class WebAgentPluginInstance {
 
     const transport =
       config.transport ??
-      (config.cloudAgent ? new CloudAgentTransport(config.cloudAgent) : undefined)
-    if (!transport) {
-      throw new Error('必须配置 Cloud Agent BFF，或显式注入 AgentTransport')
-    }
+      new CloudAgentTransport({
+        ...(config.cloudAgent ?? {}),
+        bffBaseUrl:
+          config.cloudAgent?.bffBaseUrl?.trim() || DEFAULT_CLOUD_AGENT_BFF_BASE_URL
+      })
 
     this.runtime = new PluginRuntime({
       config: normalized,

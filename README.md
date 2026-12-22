@@ -59,13 +59,8 @@ The playground opens at the URL printed by Vite. Try:
     tenantId: 'tenant-a',
     appId: 'article-editor',
     pageToolsMode: 'adapter',
-    agentEndpoint: 'https://web-agent.example.com/api/v1/webmcp/mcp',
     auth: {
       tokenProvider: () => yourPluginBffToken()
-    },
-    cloudAgent: {
-      bffBaseUrl: 'https://your-app.example.com/api/v1/agent',
-      webAgentToken: 'short-lived-web-agent-token'
     }
   })
 
@@ -90,6 +85,10 @@ The playground opens at the URL printed by Vite. Try:
 </script>
 ```
 
+The default same-origin endpoints are `/api/v1/webmcp/mcp` and
+`/api/v1/agent`. Pass `agentEndpoint` or `cloudAgent.bffBaseUrl` only when the
+services are hosted on another origin or custom base path.
+
 The host adapter may use selectors internally. The Agent receives only
 `adapterId` and target metadata and cannot inject selectors or executable code.
 
@@ -101,7 +100,9 @@ The third-party integration pack contains two skills:
 - `web-agent-doc`: read the bundled integration, framework, security, backend,
   compatibility, and troubleshooting documentation
 
-The source is under [skills](skills).
+The source and complete usage guide are under [skills](skills). Read
+[skills/README.md](skills/README.md) for installation, invocation examples,
+page modes, security requirements, updates, and removal.
 
 Rebuild the UMD asset and distribution ZIP with:
 

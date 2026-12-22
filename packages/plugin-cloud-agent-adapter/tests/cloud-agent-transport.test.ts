@@ -25,6 +25,28 @@ describe('CloudAgentTransport', () => {
     vi.clearAllMocks()
   })
 
+  it('uses the same-origin BFF path when bffBaseUrl is omitted', async () => {
+    const fetchMock = vi.fn(async () => Response.json({ sessionId: 'cloud-session-1' }))
+    const transport = new CloudAgentTransport({
+      fetch: fetchMock as typeof fetch
+    })
+
+    await transport.connect({
+      tenantId: 'tenant-a',
+      appId: 'editor',
+      endpoint: '/api/v1/webmcp/mcp',
+      locale: 'zh-CN',
+      pageToolsMode: 'generic',
+      credential: 'bff-token'
+    })
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/agent/sessions/page-session-1/prepare',
+      expect.objectContaining({ method: 'POST' })
+    )
+    await transport.disconnect()
+  })
+
   it('prepares the BFF session and streams normalized chat events', async () => {
     const encoder = new TextEncoder()
     const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {

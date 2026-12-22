@@ -3,6 +3,6 @@
   "version": "0.1.0",
   "global": "WebAgentPlugin",
   "file": "web-agent-plugin.umd.js",
-  "bytes": 1243297,
-  "sha256": "46dc8fb77960e5e47e0904edaa6e9ff4ec695214994da1a46310ae82ef635a11"
+  "bytes": 1243493,
+  "sha256": "a70ef64e0b34edc6da6c11d40fde0ee8ca72bc1ab23f57f8b2e5b43abed19f39"
 }

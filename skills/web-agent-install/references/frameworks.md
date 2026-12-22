@@ -12,12 +12,8 @@
     appId: 'marketing-site',
     locale: 'zh-CN',
     pageToolsMode: 'generic',
-    agentEndpoint: 'https://web-agent.example.com/api/v1/webmcp/mcp',
     auth: {
       tokenProvider: () => getPluginToken()
-    },
-    cloudAgent: {
-      bffBaseUrl: 'https://app.example.com/api/v1/agent'
     }
   })
 
@@ -55,12 +51,8 @@ export function WebAgentBridge() {
       appId: 'article-editor',
       locale: 'zh-CN',
       pageToolsMode: 'generic',
-      agentEndpoint: '/api/v1/webmcp/mcp',
       auth: {
         tokenProvider: () => fetchPluginToken()
-      },
-      cloudAgent: {
-        bffBaseUrl: '/api/v1/agent'
       }
     })
 
@@ -97,12 +89,8 @@ export function useWebAgent() {
       appId: 'article-editor',
       locale: 'zh-CN',
       pageToolsMode: 'generic',
-      agentEndpoint: '/api/v1/webmcp/mcp',
       auth: {
         tokenProvider: () => fetchPluginToken()
-      },
-      cloudAgent: {
-        bffBaseUrl: '/api/v1/agent'
       }
     })
     await plugin.ready

@@ -1,5 +1,8 @@
 import { z } from 'zod'
 
+export const DEFAULT_WEB_AGENT_ENDPOINT = '/api/v1/webmcp/mcp'
+export const DEFAULT_CLOUD_AGENT_BFF_BASE_URL = '/api/v1/agent'
+
 const textIdentifierSchema = z.string().trim().min(1).max(128)
 
 function isPrivateIpv4(hostname: string): boolean {
@@ -94,7 +97,7 @@ export const pluginConfigSchema = z.object({
   tenantId: textIdentifierSchema,
   appId: textIdentifierSchema,
   locale: z.string().min(2).max(35).default('zh-CN'),
-  agentEndpoint: endpointSchema,
+  agentEndpoint: endpointSchema.default(DEFAULT_WEB_AGENT_ENDPOINT),
   manifestEndpoint: endpointSchema.optional(),
   pageToolsMode: pageToolsModeSchema.default('hybrid'),
   limits: pluginLimitsSchema.default({

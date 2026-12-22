@@ -20,12 +20,8 @@ const plugin = WebAgentPlugin.init({
   locale: 'zh-CN',
   title: '内容智能助手',
   pageToolsMode: 'generic',
-  agentEndpoint: 'https://web-agent.example.com/api/v1/webmcp/mcp',
   auth: {
     tokenProvider: () => getShortLivedPluginToken()
-  },
-  cloudAgent: {
-    bffBaseUrl: 'https://app.example.com/api/v1/agent'
   }
 })
 ```
@@ -34,9 +30,7 @@ Required:
 
 - `tenantId`
 - `appId`
-- `agentEndpoint`
 - `auth`
-- `cloudAgent.bffBaseUrl`
 
 Optional:
 
@@ -45,8 +39,14 @@ Optional:
 - `title`: floating panel title
 - `manifestEndpoint`: tenant capability manifest
 - `mountElement`: host element; defaults to `document.body`
+- `agentEndpoint`: defaults to `/api/v1/webmcp/mcp`
+- `cloudAgent.bffBaseUrl`: defaults to `/api/v1/agent`
 - `cloudAgent.webAgentToken`: short-lived WebAgent token when required
 - `limits`: message, tool, and patch limits
+
+The two endpoint values are integration defaults for same-origin deployments.
+Do not expose them as fields that page users must fill in. Override them only
+when the WebAgent or BFF runs on another origin or under a custom base path.
 
 ## Authentication
 

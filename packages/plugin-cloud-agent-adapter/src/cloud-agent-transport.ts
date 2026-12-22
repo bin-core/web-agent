@@ -6,12 +6,13 @@ import type {
   LocalToolDefinition,
   PageToolsMode
 } from '@web-agent/plugin-contracts'
+import { DEFAULT_CLOUD_AGENT_BFF_BASE_URL } from '@web-agent/plugin-contracts'
 import type { AgentTransport } from '@web-agent/plugin-core'
 import { OpenTinyPageBridge } from '@web-agent/plugin-opentiny-adapter'
 import { parseSseFrames } from './sse'
 
 export type CloudAgentTransportOptions = {
-  bffBaseUrl: string
+  bffBaseUrl?: string
   webAgentToken?: string
   fetch?: typeof fetch
 }
@@ -164,7 +165,10 @@ export class CloudAgentTransport implements AgentTransport {
     const headers = new Headers(init.headers)
     if (init.body) headers.set('Content-Type', 'application/json')
     if (this.bffToken) headers.set('X-Agent-Key', this.bffToken)
-    return this.fetchImpl(`${this.options.bffBaseUrl.replace(/\/$/, '')}${path}`, {
+    const baseUrl =
+      this.options.bffBaseUrl?.trim().replace(/\/$/, '') ||
+      DEFAULT_CLOUD_AGENT_BFF_BASE_URL
+    return this.fetchImpl(`${baseUrl}${path}`, {
       ...init,
       headers
     })
