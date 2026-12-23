@@ -4,10 +4,16 @@ const MAX_TOOLS = 128
 
 export type PageToolsMode = 'generic' | 'adapter' | 'hybrid'
 
+const RICH_TEXT_TOOLS = [
+  'rich_text.list_editors',
+  'rich_text.select_text',
+  'rich_text.format'
+] as const
+
 const WEB_AGENT_TOOLS: Record<PageToolsMode, readonly string[]> = {
-  generic: ['page-agent-tool'],
-  adapter: ['ui.list_targets', 'ui.apply_patch'],
-  hybrid: ['page-agent-tool', 'ui.list_targets', 'ui.apply_patch']
+  generic: ['page-agent-tool', ...RICH_TEXT_TOOLS],
+  adapter: ['ui.list_targets', 'ui.apply_patch', ...RICH_TEXT_TOOLS],
+  hybrid: ['page-agent-tool', 'ui.list_targets', 'ui.apply_patch', ...RICH_TEXT_TOOLS]
 }
 
 export type CloudAgentConfigSnapshot = {

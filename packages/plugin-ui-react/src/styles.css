@@ -97,6 +97,10 @@
     0 2px 8px rgb(0 0 0 / 5%);
 }
 
+.wa-panel[hidden] {
+  display: none;
+}
+
 .wa-header {
   display: flex;
   align-items: center;

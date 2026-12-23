@@ -24,6 +24,7 @@ const readerReadingTime = requiredElement<HTMLElement>('#reader-reading-time')
 const readerReadingTimeSide = requiredElement<HTMLElement>('#reader-reading-time-side')
 const currentPageLabel = requiredElement<HTMLElement>('#current-page-label')
 const topbarContext = requiredElement<HTMLElement>('#topbar-context')
+const pageToolsModeText = requiredElement<HTMLElement>('#page-tools-mode')
 
 type PageId = 'editor' | 'preview' | 'assistant'
 
@@ -127,6 +128,12 @@ const cloudAgentReady =
   (Boolean(cloudAgentBffBaseUrl && bffToken) &&
     (await checkCloudAgentRuntime(cloudAgentBffBaseUrl!, bffToken!)))
 const canInitialize = useFixture || Boolean(webAgentEndpoint && cloudAgentReady)
+pageToolsModeText.textContent =
+  pageToolsMode === 'generic'
+    ? 'Generic 模式'
+    : pageToolsMode === 'adapter'
+      ? 'Adapter 模式'
+      : 'Hybrid 模式'
 
 syncPreview()
 title.addEventListener('input', syncPreview)
@@ -183,8 +190,7 @@ if (plugin && pageToolsMode !== 'generic') {
         {
           id: 'article.body',
           label: '文章正文',
-          description:
-            'Tiptap 富文本正文。replace/append 支持纯文本、Markdown 或 HTML；给已有文字改颜色、加粗等格式时，不要要求用户拖选，改用 operation="patch"，value 示例：{"type":"formatText","target":{"paragraph":2,"text":"清晨"},"marks":{"bold":true,"color":"#e5484d"}}。paragraph 是正文顶层段落/标题序号，从 1 开始；省略 paragraph 时可用 occurrence 匹配全文第 N 次出现。marks 支持 bold、italic、underline、strike、color。',
+          description: '当前文章的主要正文编辑区域',
           kinds: ['text', 'richText'],
           writable: true
         },
@@ -197,21 +203,15 @@ if (plugin && pageToolsMode !== 'generic') {
         }
       ]
     },
+    resolveElement(targetId) {
+      if (targetId === 'article.title') return title
+      if (targetId === 'article.body') return bodyEditor.view.dom
+      if (targetId === 'article.cover') return cover
+      return null
+    },
     async apply(patch) {
-      if (
-        patch.operation !== 'replace' &&
-        patch.operation !== 'append' &&
-        patch.operation !== 'patch'
-      ) {
+      if (patch.operation !== 'replace' && patch.operation !== 'append') {
         return { success: false, message: '演示页面的目标不支持该写入操作' }
-      }
-
-      if (patch.targetId === 'article.body' && patch.operation === 'patch') {
-        return applyRichTextFormatPatch(patch.value)
-      }
-
-      if (patch.operation === 'patch') {
-        return { success: false, message: '当前只有文章正文支持结构化 patch 操作' }
       }
       if (typeof patch.value !== 'string') {
         return { success: false, message: '演示页面的目标仅接受文本内容' }
@@ -450,228 +450,6 @@ function updateEditorToolbar(): void {
     if (action === 'undo' || action === 'redo') button.removeAttribute('aria-pressed')
     else button.setAttribute('aria-pressed', String(active))
   }
-}
-
-function applyRichTextFormatPatch(value: unknown) {
-  if (!isRecord(value)) {
-    return { success: false, message: '富文本 patch 的 value 必须是对象' }
-  }
-  if (value.type !== 'formatText') {
-    return {
-      success: false,
-      message: '目前支持的富文本 patch 类型为 formatText'
-    }
-  }
-
-  const target = isRecord(value.target) ? value.target : value
-  const text =
-    readString(target.text) || readString(value.text) || readString(target.find)
-  if (!text) {
-    return { success: false, message: '富文本 formatText 必须提供 target.text' }
-  }
-
-  const paragraph =
-    readPositiveInteger(target.paragraph) ?? readPositiveInteger(value.paragraph)
-  const occurrence =
-    readPositiveInteger(target.occurrence) ?? readPositiveInteger(value.occurrence) ?? 1
-  const range = findTextRange(text, paragraph, occurrence)
-  if (!range) {
-    const location = paragraph ? `第 ${paragraph} 段` : `全文第 ${occurrence} 次出现位置`
-    return {
-      success: false,
-      message: `未在${location}找到文本“${text}”`
-    }
-  }
-
-  const marks = isRecord(value.marks) ? value.marks : value
-  const bold = readBoolean(marks.bold)
-  const italic = readBoolean(marks.italic)
-  const underline = readBoolean(marks.underline)
-  const strike = readBoolean(marks.strike)
-  const rawColor = readString(marks.color) || readString(value.color)
-  const color = rawColor ? normalizeCssColor(rawColor) : undefined
-  if (rawColor && !color) {
-    return { success: false, message: `不支持的颜色值：${rawColor}` }
-  }
-  if (
-    bold === undefined &&
-    italic === undefined &&
-    underline === undefined &&
-    strike === undefined &&
-    !color
-  ) {
-    return {
-      success: false,
-      message: 'marks 至少需要指定 bold、italic、underline、strike 或 color 之一'
-    }
-  }
-
-  const schemaMarks = bodyEditor.state.schema.marks
-  const tr = bodyEditor.state.tr
-  const applied: string[] = []
-  const toggles = [
-    ['bold', bold],
-    ['italic', italic],
-    ['underline', underline],
-    ['strike', strike]
-  ] as const
-
-  for (const [name, enabled] of toggles) {
-    if (enabled === undefined) continue
-    const markType = schemaMarks[name]
-    if (!markType) {
-      return { success: false, message: `当前编辑器未启用 ${name} 格式` }
-    }
-    if (enabled) {
-      tr.addMark(range.from, range.to, markType.create())
-      applied.push(name)
-    } else {
-      tr.removeMark(range.from, range.to, markType)
-      applied.push(`取消${name}`)
-    }
-  }
-
-  if (color) {
-    const textStyle = schemaMarks.textStyle
-    if (!textStyle) {
-      return { success: false, message: '当前编辑器未启用文字颜色扩展' }
-    }
-    tr.addMark(range.from, range.to, textStyle.create({ color }))
-    applied.push(`color=${color}`)
-  }
-
-  bodyEditor.view.dispatch(tr)
-  bodyEditor.commands.setTextSelection({ from: range.from, to: range.to })
-  syncPreview()
-
-  return {
-    success: true,
-    message: `已将第 ${range.paragraph} 段中的“${text}”应用格式：${applied.join('、')}`,
-    value: {
-      paragraph: range.paragraph,
-      text,
-      from: range.from,
-      to: range.to,
-      marks: applied
-    }
-  }
-}
-
-function findTextRange(
-  query: string,
-  paragraph: number | undefined,
-  occurrence: number
-):
-  | {
-      paragraph: number
-      from: number
-      to: number
-    }
-  | undefined {
-  let blockNumber = 0
-  let globalOccurrence = 0
-  let match:
-    | {
-        paragraph: number
-        from: number
-        to: number
-      }
-    | undefined
-
-  bodyEditor.state.doc.forEach((block, blockOffset) => {
-    if (match || !block.isTextblock) return
-    blockNumber += 1
-    if (paragraph && blockNumber !== paragraph) return
-
-    const segments: Array<{
-      textStart: number
-      textEnd: number
-      pos: number
-    }> = []
-    let blockText = ''
-    block.forEach((child, childOffset) => {
-      if (!child.isText) return
-      const childText = child.text ?? ''
-      segments.push({
-        textStart: blockText.length,
-        textEnd: blockText.length + childText.length,
-        pos: blockOffset + 1 + childOffset
-      })
-      blockText += childText
-    })
-
-    const occurrences = findAllOccurrences(blockText, query)
-    for (let index = 0; index < occurrences.length; index += 1) {
-      globalOccurrence += 1
-      const matched =
-        paragraph !== undefined
-          ? index + 1 === occurrence
-          : globalOccurrence === occurrence
-      if (!matched) continue
-      const localStart = occurrences[index]!
-      match = {
-        paragraph: blockNumber,
-        from: localPositionToDoc(segments, localStart),
-        to: localPositionToDoc(segments, localStart + query.length)
-      }
-      break
-    }
-  })
-
-  return match
-}
-
-function localPositionToDoc(
-  segments: Array<{ textStart: number; textEnd: number; pos: number }>,
-  localPosition: number
-): number {
-  for (const segment of segments) {
-    if (localPosition >= segment.textStart && localPosition < segment.textEnd) {
-      return segment.pos + localPosition - segment.textStart
-    }
-  }
-  const last = segments.at(-1)
-  return last ? last.pos + last.textEnd - last.textStart : 1
-}
-
-function findAllOccurrences(text: string, query: string): number[] {
-  const result: number[] = []
-  let fromIndex = 0
-  while (fromIndex <= text.length) {
-    const index = text.indexOf(query, fromIndex)
-    if (index < 0) break
-    result.push(index)
-    fromIndex = index + Math.max(1, query.length)
-  }
-  return result
-}
-
-function normalizeCssColor(value: string): string | undefined {
-  const normalized = value.trim()
-  const allowed = /^(?:#[0-9a-f]{3,8}|[a-z]{3,20}|(?:rgb|hsl)a?\([\d\s.,%]+\))$/i
-  if (!allowed.test(normalized)) return undefined
-  if (typeof CSS !== 'undefined' && !CSS.supports('color', normalized)) return undefined
-  return normalized
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === 'object' && !Array.isArray(value))
-}
-
-function readString(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : ''
-}
-
-function readPositiveInteger(value: unknown): number | undefined {
-  const parsed = typeof value === 'number' ? value : Number(value)
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined
-}
-
-function readBoolean(value: unknown): boolean | undefined {
-  if (typeof value === 'boolean') return value
-  if (value === 'true') return true
-  if (value === 'false') return false
-  return undefined
 }
 
 function editorHtmlFromText(value: string): string {

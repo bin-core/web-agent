@@ -134,6 +134,21 @@ describe('AgentService Qoder-style session MCP update', () => {
             name: 'ui.apply_patch',
             enabled: true,
             permission_policy: { type: 'always_allow' }
+          },
+          {
+            name: 'rich_text.list_editors',
+            enabled: true,
+            permission_policy: { type: 'always_allow' }
+          },
+          {
+            name: 'rich_text.select_text',
+            enabled: true,
+            permission_policy: { type: 'always_allow' }
+          },
+          {
+            name: 'rich_text.format',
+            enabled: true,
+            permission_policy: { type: 'always_allow' }
           }
         ]
       }

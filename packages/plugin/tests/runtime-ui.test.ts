@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   FixtureAgentTransport,
   PluginRuntime,
@@ -188,6 +188,64 @@ describe('runtime UI integration', () => {
         output: 'compacted'
       })
     ])
+
+    await runtime.destroy()
+  })
+
+  it('finishes the streaming message when the current run is cancelled', async () => {
+    const cancel = vi.fn(async () => undefined)
+    const transport: AgentTransport = {
+      async connect() {},
+      updateLocalTools() {},
+      async sendMessage() {
+        return new Promise<void>(() => undefined)
+      },
+      cancel,
+      subscribe() {
+        return () => undefined
+      },
+      async disconnect() {}
+    }
+    const runtime = new PluginRuntime({
+      config: {
+        tenantId: 'tenant-a',
+        appId: 'editor',
+        locale: 'zh-CN',
+        pageToolsMode: 'generic',
+        agentEndpoint: 'http://localhost:3000/api/v1/webmcp/mcp',
+        auth: { apiKey: 'test' },
+        limits: {
+          toolTimeoutMs: 30_000,
+          maxPatchBytes: 262_144,
+          maxMessageChars: 20_000
+        }
+      },
+      transport,
+      hostBridge: new HostBridge({
+        limits: {
+          toolTimeoutMs: 30_000,
+          maxPatchBytes: 262_144,
+          maxMessageChars: 20_000
+        }
+      })
+    })
+
+    await runtime.initialize()
+    void runtime.sendMessage('执行测试')
+    await runtime.cancel()
+
+    const snapshot = runtime.getSnapshot()
+    const assistant = snapshot.messages.at(-1)
+    expect(cancel).toHaveBeenCalledOnce()
+    expect(snapshot.activeRunId).toBeUndefined()
+    expect(snapshot.progressMessage).toBeUndefined()
+    expect(assistant).toEqual(
+      expect.objectContaining({
+        role: 'assistant',
+        status: 'complete',
+        content: '已停止生成'
+      })
+    )
 
     await runtime.destroy()
   })

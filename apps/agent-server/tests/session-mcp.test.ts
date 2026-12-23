@@ -36,6 +36,21 @@ describe('buildSessionAgentUpdate', () => {
             name: 'ui.apply_patch',
             enabled: true,
             permission_policy: { type: 'always_allow' }
+          },
+          {
+            name: 'rich_text.list_editors',
+            enabled: true,
+            permission_policy: { type: 'always_allow' }
+          },
+          {
+            name: 'rich_text.select_text',
+            enabled: true,
+            permission_policy: { type: 'always_allow' }
+          },
+          {
+            name: 'rich_text.format',
+            enabled: true,
+            permission_policy: { type: 'always_allow' }
           }
         ]
       }
@@ -58,7 +73,7 @@ describe('buildSessionAgentUpdate', () => {
     ).toThrow('MCP Server 数量超过上限 20')
   })
 
-  it('exposes only the generic page tool in generic mode', () => {
+  it('exposes the generic page tool and editor-independent rich text tools in generic mode', () => {
     const update = buildSessionAgentUpdate(
       { id: 'agent-1', version: 1, tools: [], mcp_servers: [] },
       'page-1',
@@ -73,6 +88,21 @@ describe('buildSessionAgentUpdate', () => {
         configs: [
           {
             name: 'page-agent-tool',
+            enabled: true,
+            permission_policy: { type: 'always_allow' }
+          },
+          {
+            name: 'rich_text.list_editors',
+            enabled: true,
+            permission_policy: { type: 'always_allow' }
+          },
+          {
+            name: 'rich_text.select_text',
+            enabled: true,
+            permission_policy: { type: 'always_allow' }
+          },
+          {
+            name: 'rich_text.format',
             enabled: true,
             permission_policy: { type: 'always_allow' }
           }

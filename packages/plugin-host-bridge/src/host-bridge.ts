@@ -10,6 +10,7 @@ import {
   utf8ByteLength
 } from '@web-agent/plugin-contracts'
 import { AdapterRegistry } from './adapter-registry'
+import { beginElementInteraction, type InteractionFeedback } from './interaction-feedback'
 
 export type PatchOutcome =
   | {
@@ -85,13 +86,25 @@ export class HostBridge {
       return { ok: false, error: `页面写入目标只读：${patch.targetId}` }
     }
 
+    let feedback: InteractionFeedback | undefined
+    if (adapter.resolveElement) {
+      try {
+        const element = await adapter.resolveElement(patch.targetId)
+        if (element) feedback = await beginElementInteraction(element)
+      } catch {
+        // Visual feedback is optional and must never block an adapter write.
+      }
+    }
+
     try {
       const result = await adapter.apply(patch)
+      await feedback?.finish(result.success)
       if (!result.success) {
         return { ok: false, error: result.message ?? '页面适配器拒绝了写入请求' }
       }
       return { ok: true, result }
     } catch (error) {
+      await feedback?.finish(false)
       return {
         ok: false,
         error: error instanceof Error ? error.message : '页面写入失败'

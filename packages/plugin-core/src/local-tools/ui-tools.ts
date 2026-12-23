@@ -14,7 +14,7 @@ export function createUiTools(options: {
     {
       name: 'ui.list_targets',
       description:
-        'List writable host UI targets and their supported semantic format instructions. Use the returned adapterId and targetId with ui.apply_patch.',
+        'List writable host UI targets. Use the returned adapterId and targetId with ui.apply_patch.',
       inputSchema: {
         type: 'object',
         properties: {},
@@ -29,7 +29,7 @@ export function createUiTools(options: {
     {
       name: 'ui.apply_patch',
       description:
-        'Apply a semantic value to one registered host UI target. Never use a CSS selector. For rich text, operation="patch" supports structured formatting without mouse selection, for example value={"type":"formatText","target":{"paragraph":2,"text":"清晨"},"marks":{"bold":true,"color":"#e5484d"}}.',
+        'Apply a semantic value to one registered host UI target. Never use a CSS selector. For rich text marks such as bold or color, prefer the editor-independent rich_text.format tool.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -39,11 +39,10 @@ export function createUiTools(options: {
             type: 'string',
             enum: ['replace', 'append', 'insert', 'patch'],
             description:
-              'Use replace/append for whole content. Use patch for structured edits such as formatting an existing text range.'
+              'Use replace/append for whole content or patch for semantic edits.'
           },
           value: {
-            description:
-              'Semantic patch value. Rich text formatText example: {"type":"formatText","target":{"paragraph":2,"text":"清晨"},"marks":{"bold":true,"color":"#e5484d"}}.'
+            description: 'Structured semantic value interpreted by the target adapter.'
           }
         },
         required: ['adapterId', 'targetId', 'operation', 'value'],

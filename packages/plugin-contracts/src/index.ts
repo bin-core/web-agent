@@ -295,6 +295,7 @@ export type UiApplyResult = {
 export type UiAdapter = {
   id: string
   listTargets: () => Promise<UiTarget[]>
+  resolveElement?: (targetId: string) => Element | null | Promise<Element | null>
   apply: (patch: UiPatch) => Promise<UiApplyResult>
 }
 

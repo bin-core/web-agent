@@ -16,6 +16,7 @@ import type { HostBridge } from '@web-agent/plugin-host-bridge'
 import type { AgentTransport } from '../agent/transport'
 import { EventBus } from '../events/event-bus'
 import { LocalToolRegistry } from '../local-tools/local-tool-registry'
+import { createRichTextTools } from '../local-tools/rich-text-tools'
 import { createUiTools } from '../local-tools/ui-tools'
 
 export interface CapabilityProvider {
@@ -71,6 +72,8 @@ export class PluginRuntime {
     this.unsubscribeTransport = this.options.transport.subscribe((event) =>
       this.handleTransportEvent(event)
     )
+
+    for (const tool of createRichTextTools()) this.tools.register(tool)
 
     if (this.config.pageToolsMode !== 'generic') {
       const uiTools = createUiTools({
@@ -206,13 +209,40 @@ export class PluginRuntime {
     })
     this.emit('message', { role: 'user', content: normalized }, runId)
 
-    await this.options.transport.sendMessage({ text: normalized, runId })
+    try {
+      await this.options.transport.sendMessage({ text: normalized, runId })
+    } catch (error) {
+      if (this.snapshot.activeRunId === runId) {
+        this.handleTransportEvent({
+          type: 'run.failed',
+          runId,
+          message: error instanceof Error ? error.message : 'Cloud Agent 执行失败'
+        })
+      }
+    }
   }
 
   async cancel(): Promise<void> {
     if (this.snapshot.isDestroyed) return
-    await this.options.transport.cancel(this.snapshot.activeRunId)
-    this.updateSnapshot({ activeRunId: undefined })
+    const runId = this.snapshot.activeRunId
+    if (!runId) return
+
+    try {
+      await this.options.transport.cancel(runId)
+    } finally {
+      const assistant = this.snapshot.messages.find(
+        (message) => message.role === 'assistant' && message.runId === runId
+      )
+      this.completeAssistant(
+        runId,
+        assistant?.content.trim() ? assistant.content : '已停止生成',
+        'complete'
+      )
+      this.updateSnapshot({
+        activeRunId: undefined,
+        progressMessage: undefined
+      })
+    }
   }
 
   async destroy(): Promise<void> {
@@ -250,7 +280,9 @@ export class PluginRuntime {
         this.updateSnapshot({ activeRunId: undefined, progressMessage: undefined })
         break
       case 'status':
-        this.updateSnapshot({ progressMessage: event.message })
+        if (this.snapshot.activeRunId) {
+          this.updateSnapshot({ progressMessage: event.message })
+        }
         break
       case 'process':
         this.appendProcessStep(event.runId, event.step)
