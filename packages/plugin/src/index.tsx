@@ -31,6 +31,16 @@ import uiStyles from '../../plugin-ui-react/src/styles.css?inline'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 
+const bundledWebAgentEndpoint =
+  typeof __WEB_AGENT_BUILD_ENDPOINT__ === 'string' && __WEB_AGENT_BUILD_ENDPOINT__.trim()
+    ? __WEB_AGENT_BUILD_ENDPOINT__.trim()
+    : DEFAULT_WEB_AGENT_ENDPOINT
+const bundledCloudAgentBffBaseUrl =
+  typeof __WEB_AGENT_BUILD_BFF_BASE_URL__ === 'string' &&
+  __WEB_AGENT_BUILD_BFF_BASE_URL__.trim()
+    ? __WEB_AGENT_BUILD_BFF_BASE_URL__.trim()
+    : DEFAULT_CLOUD_AGENT_BFF_BASE_URL
+
 export type WebAgentPluginConfig = Omit<
   PluginConfig,
   'auth' | 'limits' | 'pageToolsMode' | 'agentEndpoint'
@@ -59,7 +69,7 @@ export class WebAgentPluginInstance {
     const normalized = {
       ...pluginConfigSchema.parse({
         ...config,
-        agentEndpoint: config.agentEndpoint?.trim() || DEFAULT_WEB_AGENT_ENDPOINT
+        agentEndpoint: config.agentEndpoint?.trim() || bundledWebAgentEndpoint
       }),
       auth: config.auth
     }
@@ -80,8 +90,7 @@ export class WebAgentPluginInstance {
       config.transport ??
       new CloudAgentTransport({
         ...(config.cloudAgent ?? {}),
-        bffBaseUrl:
-          config.cloudAgent?.bffBaseUrl?.trim() || DEFAULT_CLOUD_AGENT_BFF_BASE_URL
+        bffBaseUrl: config.cloudAgent?.bffBaseUrl?.trim() || bundledCloudAgentBffBaseUrl
       })
 
     this.runtime = new PluginRuntime({

@@ -50,6 +50,45 @@ The playground opens at the URL printed by Vite. Try:
 把正文设置为一篇安静的西湖漫游指南
 ```
 
+## Environment Modes
+
+The repository supports three environments:
+
+- Development: `.env`
+- Test: `.env.test`
+- Production: `.env.production`
+
+Copy the matching example before running:
+
+```bash
+cp .env.test.example .env.test
+cp .env.production.example .env.production
+```
+
+The server loads `.env.<APP_ENV>` first and then falls back to `.env`.
+Vite and the plugin build load `.env.<mode>` through the `development`,
+`test`, and `production` modes.
+
+Commands:
+
+```bash
+pnpm dev
+pnpm dev:test
+pnpm dev:production
+
+pnpm build:plugin-skill:development
+pnpm build:plugin-skill:test
+pnpm build:plugin-skill:production
+```
+
+Environment-specific skill packages are written to:
+
+```text
+artifacts/development/web-agent-skills.zip
+artifacts/test/web-agent-skills.zip
+artifacts/production/web-agent-skills.zip
+```
+
 ## UMD Usage
 
 ```html
@@ -85,9 +124,16 @@ The playground opens at the URL printed by Vite. Try:
 </script>
 ```
 
-The default same-origin endpoints are `/api/v1/webmcp/mcp` and
-`/api/v1/agent`. Pass `agentEndpoint` or `cloudAgent.bffBaseUrl` only when the
-services are hosted on another origin or custom base path.
+For third-party embedding, configure the UMD build with absolute service URLs:
+
+```dotenv
+VITE_PLUGIN_WEB_AGENT_ENDPOINT=https://web-agent.example.com/api/v1/webmcp/mcp
+VITE_PLUGIN_CLOUD_AGENT_BFF_BASE_URL=https://web-agent.example.com/api/v1/agent
+CORS_ORIGINS=*
+```
+
+The build injects these addresses as defaults. Runtime
+`agentEndpoint`/`cloudAgent.bffBaseUrl` values can override them per host page.
 
 The host adapter may use selectors internally. The Agent receives only
 `adapterId` and target metadata and cannot inject selectors or executable code.

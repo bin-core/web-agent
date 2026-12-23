@@ -10,6 +10,34 @@ cp .env.example .env
 
 BFF 负责 Cloud Agent Token、Agent、Environment、Session 和 WebAgent MCP 绑定。
 
+## 多环境配置
+
+支持三套环境：
+
+| 环境 | 配置文件          | 启动命令              | UMD 构建命令                          |
+| ---- | ----------------- | --------------------- | ------------------------------------- |
+| 开发 | `.env`            | `pnpm dev`            | `pnpm build:plugin-skill:development` |
+| 测试 | `.env.test`       | `pnpm dev:test`       | `pnpm build:plugin-skill:test`        |
+| 正式 | `.env.production` | `pnpm dev:production` | `pnpm build:plugin-skill:production`  |
+
+首次使用时从示例复制并填写真实域名和 Token：
+
+```bash
+cp .env.test.example .env.test
+cp .env.production.example .env.production
+```
+
+服务端按 `APP_ENV` 优先加载 `.env.<APP_ENV>`，缺失项回退到 `.env`。Vite 和
+插件构建使用 `--mode development|test|production` 加载对应环境文件。
+
+各环境 UMD 技能包分别输出到：
+
+```text
+artifacts/development/web-agent-skills.zip
+artifacts/test/web-agent-skills.zip
+artifacts/production/web-agent-skills.zip
+```
+
 ## 前端配置
 
 在根目录 `.env` 中配置：
@@ -44,6 +72,18 @@ WEB_AGENT_URL=https://your-own-web-agent.example.com/api/v1/webmcp/mcp
 BFF 不会再创建或克隆 Agent。
 
 `VITE_PLUGIN_BFF_TOKEN` 对应 BFF 的 `AGENT_SERVER_API_KEY`。
+
+第三方页面构建 UMD 时，还需要配置第三方浏览器可访问的绝对地址：
+
+```dotenv
+VITE_PLUGIN_WEB_AGENT_ENDPOINT=https://web-agent.example.com/api/v1/webmcp/mcp
+VITE_PLUGIN_CLOUD_AGENT_BFF_BASE_URL=https://web-agent.example.com/api/v1/agent
+CORS_ORIGINS=*
+```
+
+`VITE_PLUGIN_*` 会在 UMD 构建时写入默认连接地址。不要使用相对地址，否则插件
+会向第三方页面自己的域名发送请求。`CORS_ORIGINS=*` 允许任意第三方页面跨域；
+服务端仍会针对具体请求返回对应 Origin，以兼容浏览器凭据模式。
 
 `CLOUD_AGENT_AGENT_VERSION` 留空时，BFF 会读取 Agent 最新版本，并在创建 Session
 时固定该数字版本。也可以填写数字版本，强制使用指定快照。

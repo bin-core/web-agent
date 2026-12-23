@@ -13,8 +13,14 @@ async function bootstrap(): Promise<void> {
     response.setHeader('X-Request-ID', randomUUID())
     next()
   })
+  const allowAllOrigins = config.corsOrigins.includes('*')
   app.enableCors({
-    origin: config.corsOrigins,
+    origin: allowAllOrigins
+      ? (
+          origin: string | undefined,
+          callback: (error: Error | null, allowOrigin?: string) => void
+        ) => callback(null, origin || '*')
+      : config.corsOrigins,
     credentials: true,
     allowedHeaders: [
       'Content-Type',

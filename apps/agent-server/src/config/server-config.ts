@@ -32,10 +32,10 @@ export type AgentServerConfig = {
 export function loadServerConfig(env = process.env): AgentServerConfig {
   return {
     port: toInteger(env.AGENT_SERVER_PORT, 8245),
-    corsOrigins: splitList(env.CORS_ORIGINS ?? 'http://localhost:8345'),
+    corsOrigins: splitList(env.CORS_ORIGINS ?? '*'),
     ...(env.AGENT_SERVER_API_KEY ? { apiKey: env.AGENT_SERVER_API_KEY } : {}),
     cloudAgent: {
-      baseURL: env.CLOUD_AGENT_BASE_URL ?? 'http://127.0.0.1:8090',
+      baseURL: env.CLOUD_AGENT_BASE_URL?.trim() ?? '',
       ...(env.CLOUD_AGENT_TOKEN ? { token: env.CLOUD_AGENT_TOKEN } : {}),
       ...(env.CLOUD_AGENT_AGENT_ID ? { agentId: env.CLOUD_AGENT_AGENT_ID } : {}),
       ...(env.CLOUD_AGENT_AGENT_VERSION
@@ -63,7 +63,10 @@ export function loadServerConfig(env = process.env): AgentServerConfig {
 
 export function isCloudAgentConfigured(config: AgentServerConfig): boolean {
   return Boolean(
-    config.cloudAgent.token && config.cloudAgent.agentId && config.webAgent.url
+    config.cloudAgent.baseURL &&
+    config.cloudAgent.token &&
+    config.cloudAgent.agentId &&
+    config.webAgent.url
   )
 }
 

@@ -75,10 +75,17 @@ Cloud Agent 调用 ui.apply_patch
 - `tenantId`
 - `appId`
 - 获取 BFF 访问 Token 的方式
+- WebAgent 的绝对地址，用于 `VITE_PLUGIN_WEB_AGENT_ENDPOINT`
+- BFF 的绝对地址，用于 `VITE_PLUGIN_CLOUD_AGENT_BFF_BASE_URL`
 
-同源部署默认使用 `/api/v1/agent` 和 `/api/v1/webmcp/mcp`，不需要向页面用户
-收集这两个地址。只有 BFF、WebAgent 或页面部署在不同域名或使用自定义路径时，
-才由项目的构建配置、网关配置或运行时配置覆盖。
+第三方页面不能使用相对地址，否则请求会被发送到第三方页面自己的域名。构建
+UMD 前必须通过环境变量注入第三方浏览器可访问的绝对地址：
+
+```dotenv
+VITE_PLUGIN_WEB_AGENT_ENDPOINT=https://web-agent.example.com/api/v1/webmcp/mcp
+VITE_PLUGIN_CLOUD_AGENT_BFF_BASE_URL=https://web-agent.example.com/api/v1/agent
+CORS_ORIGINS=*
+```
 
 生产环境里，`tenantId` 和 `appId` 不要随便换。它们会和租户能力、日志、缓存以及后台 Agent 配置对应起来。
 
@@ -279,20 +286,20 @@ Cloud Agent 调用 ui.apply_patch
 
 ## 初始化参数
 
-| 参数                       | 必填 | 说明                                            |
-| -------------------------- | ---- | ----------------------------------------------- |
-| `tenantId`                 | 是   | 租户标识，由平台分配                            |
-| `appId`                    | 是   | 业务应用标识，同一个租户下保持唯一              |
-| `locale`                   | 否   | 语言，默认 `zh-CN`                              |
-| `title`                    | 否   | 悬浮助手标题，默认“Web Agent”                   |
-| `agentEndpoint`            | 否   | 默认 `/api/v1/webmcp/mcp`，可覆盖               |
-| `manifestEndpoint`         | 否   | 租户能力清单地址。不填时使用空能力集            |
-| `mountElement`             | 否   | 插件挂载位置，默认 `document.body`              |
-| `pageToolsMode`            | 否   | `generic`、`adapter` 或 `hybrid`，默认 `hybrid` |
-| `auth`                     | 是   | 请求 BFF 使用的凭据配置                         |
-| `cloudAgent.bffBaseUrl`    | 否   | 默认 `/api/v1/agent`，可覆盖                    |
-| `cloudAgent.webAgentToken` | 否   | WebAgent 开启鉴权时使用的短期 Token             |
-| `limits`                   | 否   | 消息长度、工具超时和单次写入大小限制            |
+| 参数                       | 必填 | 说明                                                |
+| -------------------------- | ---- | --------------------------------------------------- |
+| `tenantId`                 | 是   | 租户标识，由平台分配                                |
+| `appId`                    | 是   | 业务应用标识，同一个租户下保持唯一                  |
+| `locale`                   | 否   | 语言，默认 `zh-CN`                                  |
+| `title`                    | 否   | 悬浮助手标题，默认“Web Agent”                       |
+| `agentEndpoint`            | 否   | 使用构建时的 `VITE_PLUGIN_WEB_AGENT_ENDPOINT`       |
+| `manifestEndpoint`         | 否   | 租户能力清单地址。不填时使用空能力集                |
+| `mountElement`             | 否   | 插件挂载位置，默认 `document.body`                  |
+| `pageToolsMode`            | 否   | `generic`、`adapter` 或 `hybrid`，默认 `hybrid`     |
+| `auth`                     | 是   | 请求 BFF 使用的凭据配置                             |
+| `cloudAgent.bffBaseUrl`    | 否   | 使用构建时的 `VITE_PLUGIN_CLOUD_AGENT_BFF_BASE_URL` |
+| `cloudAgent.webAgentToken` | 否   | WebAgent 开启鉴权时使用的短期 Token                 |
+| `limits`                   | 否   | 消息长度、工具超时和单次写入大小限制                |
 
 ## 三种页面交互模式
 
@@ -893,7 +900,7 @@ Cloud Agent 和 WebAgent 不在同一台机器时，把 `WEB_AGENT_URL` 中的
 
 ```dotenv
 AGENT_SERVER_PORT=8245
-CORS_ORIGINS=https://your-page.example.com
+CORS_ORIGINS=*
 AGENT_SERVER_API_KEY=
 
 CLOUD_AGENT_BASE_URL=http://127.0.0.1:8080
@@ -903,7 +910,7 @@ CLOUD_AGENT_AGENT_VERSION=
 CLOUD_AGENT_ENVIRONMENT_ID=env_dev
 ```
 
-`CORS_ORIGINS` 必须包含第三方页面的实际 Origin。本地开发通常是：
+允许任意第三方页面跨域时使用 `CORS_ORIGINS=*`。也可以改成明确的白名单：
 
 ```dotenv
 CORS_ORIGINS=http://localhost:8345
@@ -972,10 +979,10 @@ GET http://127.0.0.1:8245/api/v1/webmcp/tools?sessionId=<当前页面sessionId>
 按顺序检查：
 
 - BFF 是否启动
-- `cloudAgent.bffBaseUrl` 是否正确
+- `cloudAgent.bffBaseUrl` 或构建环境变量是否指向正确的绝对地址
 - `auth.tokenProvider` 是否拿到了 Token
 - BFF 的 `AGENT_SERVER_API_KEY` 是否和页面 Token 一致
-- BFF 的 `CORS_ORIGINS` 是否包含当前页面 Origin
+- BFF 的 `CORS_ORIGINS` 是否设置为 `*` 或包含当前页面 Origin
 - BFF 是否配置了 `CLOUD_AGENT_TOKEN` 和 `CLOUD_AGENT_AGENT_ID`
 
 ### Agent 写了一篇 HTML，没有填页面
@@ -1028,7 +1035,7 @@ Cloud Session；等页面连接完成，再检查 `clientSessions` 中是否出�
 - 页面切换不会重复初始化插件。
 - BFF 能成功更新当前 Cloud Session 的 `agent.mcp_servers` 和 `agent.tools`。
 - Session 快照中的 WebAgent URL 包含当前页面 `sessionId`。
-- BFF 的 `CORS_ORIGINS` 包含生产域名。
+- BFF 的 `CORS_ORIGINS` 已按需求设置为 `*` 或生产域名白名单。
 - Cloud Agent Token 没有进入前端打包产物。
 - 已经在真实 Cloud Agent MCP 运行时上验证了 `ui.list_targets` 和 `ui.apply_patch`。
 - 失败时页面不会被误报为“写入成功”。

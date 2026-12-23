@@ -9,6 +9,9 @@
   "types": "./src/index.tsx",
   "scripts": {
     "build": "vite build",
+    "build:development": "vite build --mode development",
+    "build:test": "vite build --mode test",
+    "build:production": "vite build --mode production",
     "clean": "rm -rf dist"
   },
   "dependencies": {

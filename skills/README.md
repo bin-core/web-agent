@@ -102,8 +102,28 @@ appId：article-editor
 Token：通过已有接口 /api/plugin-token 获取
 ```
 
-同源部署时，插件默认连接 `/api/v1/webmcp/mcp` 和 `/api/v1/agent`，接入方不需要向
-最终用户收集这两个地址。只有跨域或多环境部署时，才由项目的部署配置覆盖。
+第三方页面不能默认请求自己的域名。构建 UMD 前，通过环境变量配置服务地址：
+
+```env
+VITE_PLUGIN_WEB_AGENT_ENDPOINT=https://web-agent.example.com/api/v1/webmcp/mcp
+VITE_PLUGIN_CLOUD_AGENT_BFF_BASE_URL=https://web-agent.example.com/api/v1/agent
+```
+
+这两个地址必须是第三方浏览器能够访问的绝对地址。服务端跨域配置使用：
+
+```env
+CORS_ORIGINS=*
+```
+
+按环境生成 UMD 技能包：
+
+```bash
+pnpm build:plugin-skill:development
+pnpm build:plugin-skill:test
+pnpm build:plugin-skill:production
+```
+
+产物分别位于 `artifacts/<environment>/web-agent-skills.zip`。
 
 如果没有提供 Token 获取接口，安装指令会根据项目现有认证方式生成
 `auth.tokenProvider`。不要把长期 Cloud Agent Token 写进浏览器代码。
@@ -184,14 +204,14 @@ Token：通过已有接口 /api/plugin-token 获取
 
 插件初始化需要的核心参数：
 
-| 参数                    | 说明                             |
-| ----------------------- | -------------------------------- |
-| `tenantId`              | 平台分配的租户标识               |
-| `appId`                 | 当前应用的唯一标识               |
-| `pageToolsMode`         | `generic`、`adapter` 或 `hybrid` |
-| `agentEndpoint`         | 可选，默认 `/api/v1/webmcp/mcp`  |
-| `cloudAgent.bffBaseUrl` | 可选，默认 `/api/v1/agent`       |
-| `auth`                  | 浏览器获取短期 BFF Token 的配置  |
+| 参数                    | 说明                                 |
+| ----------------------- | ------------------------------------ |
+| `tenantId`              | 平台分配的租户标识                   |
+| `appId`                 | 当前应用的唯一标识                   |
+| `pageToolsMode`         | `generic`、`adapter` 或 `hybrid`     |
+| `agentEndpoint`         | 可选，使用构建时注入的 WebAgent 地址 |
+| `cloudAgent.bffBaseUrl` | 可选，使用构建时注入的 BFF 地址      |
+| `auth`                  | 浏览器获取短期 BFF Token 的配置      |
 
 常见配置示例：
 
@@ -208,4 +228,5 @@ const plugin = WebAgentPlugin.init({
 })
 ```
 
-只有 WebAgent 或 BFF 与页面不在同一域名时，才需要额外传入自定义地址。
+需要针对某个页面单独覆盖时，也可以直接在 `WebAgentPlugin.init()` 中传入
+`agentEndpoint` 或 `cloudAgent.bffBaseUrl`。

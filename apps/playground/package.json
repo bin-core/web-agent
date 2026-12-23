@@ -5,7 +5,11 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
+    "build:test": "vite build --mode test",
+    "build:production": "vite build --mode production",
     "dev": "vite",
+    "dev:test": "APP_ENV=test vite --mode test",
+    "dev:production": "APP_ENV=production vite --mode production",
     "clean": "rm -rf dist"
   },
   "dependencies": {

@@ -39,14 +39,25 @@ Optional:
 - `title`: floating panel title
 - `manifestEndpoint`: tenant capability manifest
 - `mountElement`: host element; defaults to `document.body`
-- `agentEndpoint`: defaults to `/api/v1/webmcp/mcp`
-- `cloudAgent.bffBaseUrl`: defaults to `/api/v1/agent`
+- `agentEndpoint`: defaults to the UMD build value from
+  `VITE_PLUGIN_WEB_AGENT_ENDPOINT`
+- `cloudAgent.bffBaseUrl`: defaults to the UMD build value from
+  `VITE_PLUGIN_CLOUD_AGENT_BFF_BASE_URL`
 - `cloudAgent.webAgentToken`: short-lived WebAgent token when required
 - `limits`: message, tool, and patch limits
 
-The two endpoint values are integration defaults for same-origin deployments.
-Do not expose them as fields that page users must fill in. Override them only
-when the WebAgent or BFF runs on another origin or under a custom base path.
+The two endpoint values must be absolute URLs reachable from the third-party
+browser. Do not use relative URLs that resolve to the third-party page origin.
+Build the UMD with:
+
+```env
+VITE_PLUGIN_WEB_AGENT_ENDPOINT=https://web-agent.example.com/api/v1/webmcp/mcp
+VITE_PLUGIN_CLOUD_AGENT_BFF_BASE_URL=https://web-agent.example.com/api/v1/agent
+CORS_ORIGINS=*
+```
+
+Pass runtime overrides in `WebAgentPlugin.init()` only when a particular host
+page needs different service addresses.
 
 ## Authentication
 

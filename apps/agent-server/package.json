@@ -7,7 +7,11 @@
     "build": "tsc -p tsconfig.build.json",
     "clean": "rm -rf dist",
     "dev": "tsx watch src/main.ts",
-    "start": "node dist/main.js"
+    "dev:test": "APP_ENV=test tsx watch src/main.ts",
+    "dev:production": "APP_ENV=production tsx watch src/main.ts",
+    "start": "node dist/main.js",
+    "start:test": "APP_ENV=test node dist/main.js",
+    "start:production": "APP_ENV=production node dist/main.js"
   },
   "dependencies": {
     "@nestjs/common": "12.6.3",

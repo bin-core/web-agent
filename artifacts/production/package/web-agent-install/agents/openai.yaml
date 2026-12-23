@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Web Agent 插件安装'
+  short_description: '为第三方网页接入并可验证 Web Agent UMD 插件'
+  default_prompt: '使用 $web-agent-install 将 Web Agent 插件接入当前项目，并验证页面连接。'

@@ -1,5 +1,10 @@
 # Framework patterns
 
+The examples below rely on the UMD defaults injected from
+`VITE_PLUGIN_WEB_AGENT_ENDPOINT` and
+`VITE_PLUGIN_CLOUD_AGENT_BFF_BASE_URL` at build time. They do not use relative
+URLs from the third-party page origin.
+
 ## Static HTML
 
 `generic` mode:

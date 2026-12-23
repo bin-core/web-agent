@@ -33,17 +33,20 @@ mode explicitly in generated integration code.
 
 ## Gather integration values
 
-Reuse deployment values already present in the target project. Same-origin
-installations must use the plugin defaults without asking the end user for
-network addresses:
+Reuse deployment values already present in the target project. A third-party
+page cannot use its own origin as the plugin backend, so read absolute service
+URLs from the target project's build environment:
 
-- `agentEndpoint`: `/api/v1/webmcp/mcp`
-- `cloudAgent.bffBaseUrl`: `/api/v1/agent`
+- `VITE_PLUGIN_WEB_AGENT_ENDPOINT`, for example
+  `https://web-agent.example.com/api/v1/webmcp/mcp`
+- `VITE_PLUGIN_CLOUD_AGENT_BFF_BASE_URL`, for example
+  `https://web-agent.example.com/api/v1/agent`
 
-Read existing build environment variables, reverse-proxy configuration, or
-runtime configuration before overriding either default. Only ask the
-integrating developer when the deployment is cross-origin or the required path
-cannot be inferred.
+The UMD build injects these values as defaults. If the target app initializes
+the plugin from source code instead, pass the same values as `agentEndpoint`
+and `cloudAgent.bffBaseUrl`, or read equivalent host environment variables.
+Configure `CORS_ORIGINS=*` on the WebAgent BFF when it must accept arbitrary
+third-party page origins.
 
 The host application still provides `tenantId`, `appId`, and the authenticated
 endpoint that returns a short-lived BFF token. These are application deployment
