@@ -18,9 +18,16 @@
         </div>
 
         <nav class="nav" aria-label="工作台导航">
-          <a class="nav-item is-active" href="#editor">文章编辑</a>
-          <a class="nav-item" href="#preview">实时预览</a>
-          <a class="nav-item" href="#assistant">智能助手</a>
+          <a
+            class="nav-item is-active"
+            data-page-link="editor"
+            href="#editor"
+            aria-current="page"
+          >
+            文章编辑
+          </a>
+          <a class="nav-item" data-page-link="preview" href="#preview">实时预览</a>
+          <a class="nav-item" data-page-link="assistant" href="#assistant">智能助手</a>
         </nav>
 
         <section class="sidebar-card">
@@ -43,126 +50,476 @@
             <i>/</i>
             <span>内容创作</span>
             <i>/</i>
-            <strong>新文章</strong>
+            <strong id="current-page-label">新文章</strong>
           </div>
           <div class="topbar-meta">
-            <span class="meta-pill">自动预览</span>
+            <span id="topbar-context" class="meta-pill">实时同步</span>
             <span class="meta-pill meta-pill-strong">AI 助手可用</span>
           </div>
         </header>
 
-        <main class="editor-layout">
-          <section class="editor-column" id="editor">
+        <main class="page-stack">
+          <section class="page-view editor-layout" data-page="editor">
+            <section class="editor-column">
+              <div class="page-heading">
+                <span class="eyebrow">新建稿件</span>
+                <h1>写一篇值得阅读的文章</h1>
+                <p>
+                  编辑内容会实时同步到预览，也可以通过智能助手直接填充标题、正文和封面。
+                </p>
+              </div>
+
+              <section class="editor-card">
+                <label class="field">
+                  <span class="field-label">
+                    文章标题
+                    <small>必填</small>
+                  </span>
+                  <input
+                    id="article-title"
+                    class="title-input"
+                    value="西湖冬景：在缓慢的光里看见冬天"
+                    placeholder="输入文章标题"
+                  />
+                </label>
+
+                <div class="field">
+                  <span class="field-label field-label-row">
+                    <span>
+                      文章正文
+                      <small>支持智能助手写入</small>
+                    </span>
+                    <span id="body-count" class="field-count">0 字</span>
+                  </span>
+                  <div class="rich-editor-shell">
+                    <div
+                      class="rich-editor-toolbar"
+                      id="editor-toolbar"
+                      role="toolbar"
+                      aria-label="正文格式工具栏"
+                    >
+                      <button
+                        class="editor-tool"
+                        type="button"
+                        data-editor-action="bold"
+                        aria-label="加粗"
+                        title="加粗"
+                      >
+                        <span class="tool-glyph tool-bold">B</span>
+                      </button>
+                      <button
+                        class="editor-tool"
+                        type="button"
+                        data-editor-action="italic"
+                        aria-label="斜体"
+                        title="斜体"
+                      >
+                        <span class="tool-glyph tool-italic">I</span>
+                      </button>
+                      <button
+                        class="editor-tool"
+                        type="button"
+                        data-editor-action="underline"
+                        aria-label="下划线"
+                        title="下划线"
+                      >
+                        <span class="tool-glyph tool-underline">U</span>
+                      </button>
+                      <button
+                        class="editor-tool"
+                        type="button"
+                        data-editor-action="strike"
+                        aria-label="删除线"
+                        title="删除线"
+                      >
+                        <span class="tool-glyph tool-strike">S</span>
+                      </button>
+                      <span class="toolbar-divider" aria-hidden="true"></span>
+                      <button
+                        class="editor-tool"
+                        type="button"
+                        data-editor-action="heading2"
+                        aria-label="二级标题"
+                        title="二级标题"
+                      >
+                        H2
+                      </button>
+                      <button
+                        class="editor-tool"
+                        type="button"
+                        data-editor-action="heading3"
+                        aria-label="三级标题"
+                        title="三级标题"
+                      >
+                        H3
+                      </button>
+                      <span class="toolbar-divider" aria-hidden="true"></span>
+                      <button
+                        class="editor-tool"
+                        type="button"
+                        data-editor-action="bulletList"
+                        aria-label="无序列表"
+                        title="无序列表"
+                      >
+                        • 列表
+                      </button>
+                      <button
+                        class="editor-tool"
+                        type="button"
+                        data-editor-action="orderedList"
+                        aria-label="有序列表"
+                        title="有序列表"
+                      >
+                        1. 列表
+                      </button>
+                      <button
+                        class="editor-tool"
+                        type="button"
+                        data-editor-action="blockquote"
+                        aria-label="引用"
+                        title="引用"
+                      >
+                        ❝
+                      </button>
+                      <button
+                        class="editor-tool"
+                        type="button"
+                        data-editor-action="codeBlock"
+                        aria-label="代码块"
+                        title="代码块"
+                      >
+                        &lt;/&gt;
+                      </button>
+                      <span class="toolbar-divider" aria-hidden="true"></span>
+                      <button
+                        class="editor-tool"
+                        type="button"
+                        data-editor-action="link"
+                        aria-label="插入链接"
+                        title="插入链接"
+                      >
+                        链接
+                      </button>
+                      <button
+                        class="editor-tool"
+                        type="button"
+                        data-editor-action="horizontalRule"
+                        aria-label="分隔线"
+                        title="分隔线"
+                      >
+                        —
+                      </button>
+                      <span class="toolbar-spacer"></span>
+                      <button
+                        class="editor-tool"
+                        type="button"
+                        data-editor-action="undo"
+                        aria-label="撤销"
+                        title="撤销"
+                      >
+                        ↶
+                      </button>
+                      <button
+                        class="editor-tool"
+                        type="button"
+                        data-editor-action="redo"
+                        aria-label="重做"
+                        title="重做"
+                      >
+                        ↷
+                      </button>
+                    </div>
+                    <div id="article-body-host" class="body-editor-host"></div>
+                  </div>
+                </div>
+
+                <label class="field">
+                  <span class="field-label">
+                    封面图片地址
+                    <small>可选</small>
+                  </span>
+                  <input
+                    id="article-cover"
+                    class="cover-input"
+                    value="/west-lake-cover.svg"
+                    placeholder="https://example.com/cover.jpg"
+                  />
+                </label>
+              </section>
+
+              <section class="assistant-hints">
+                <div class="hints-heading">
+                  <div>
+                    <span class="eyebrow">助手快捷指令</span>
+                    <h2>试试这样描述任务</h2>
+                  </div>
+                  <span class="hint-badge">点击右下角启动按钮打开</span>
+                </div>
+                <div class="prompt-list">
+                  <code>把标题设置为西湖冬景</code>
+                  <code>把正文写成一篇文章并填入页面</code>
+                  <code>把封面设置为 /west-lake-cover.svg</code>
+                </div>
+              </section>
+            </section>
+
+            <aside class="preview-column">
+              <section class="preview-card">
+                <div class="preview-heading">
+                  <span>精简预览</span>
+                  <span class="preview-live">
+                    <i></i>
+                    Live
+                  </span>
+                </div>
+
+                <div class="cover-frame">
+                  <img id="cover-preview" src="/west-lake-cover.svg" alt="文章封面预览" />
+                  <div id="cover-placeholder" class="cover-placeholder" hidden>
+                    <span>封面预览</span>
+                    <small>填写图片地址后显示</small>
+                  </div>
+                </div>
+
+                <div class="preview-content">
+                  <h2 id="preview-title">西湖冬景：在缓慢的光里看见冬天</h2>
+                  <div id="preview-body" class="preview-rich"></div>
+                </div>
+              </section>
+
+              <section class="info-card">
+                <span class="info-label">当前稿件</span>
+                <dl>
+                  <div>
+                    <dt>状态</dt>
+                    <dd>本地草稿</dd>
+                  </div>
+                  <div>
+                    <dt>页面工具</dt>
+                    <dd>Hybrid 模式</dd>
+                  </div>
+                  <div>
+                    <dt>运行方式</dt>
+                    <dd>OpenTiny WebMCP</dd>
+                  </div>
+                </dl>
+              </section>
+            </aside>
+          </section>
+
+          <section class="page-view preview-page" data-page="preview" hidden>
             <div class="page-heading">
-              <span class="eyebrow">新建稿件</span>
-              <h1>写一篇值得阅读的文章</h1>
+              <span class="eyebrow">实时预览</span>
+              <h1>像读者一样查看文章</h1>
               <p>
-                编辑内容会实时同步到右侧预览，也可以通过智能助手直接填充标题、正文和封面。
+                这里的标题、正文和封面与编辑器保持同步，智能助手写入页面后会立即更新。
               </p>
             </div>
 
-            <section class="editor-card">
-              <label class="field">
-                <span class="field-label">
-                  文章标题
-                  <small>必填</small>
-                </span>
-                <input
-                  id="article-title"
-                  class="title-input"
-                  value="未命名文章"
-                  placeholder="输入文章标题"
-                />
-              </label>
-
-              <label class="field">
-                <span class="field-label field-label-row">
-                  <span>
-                    文章正文
-                    <small>支持智能助手写入</small>
-                  </span>
-                  <span id="body-count" class="field-count">0 字</span>
-                </span>
-                <textarea
-                  id="article-body"
-                  class="body-input"
-                  placeholder="开始写作，或者让智能助手帮你生成正文……"
-                >
-从这里开始写作。</textarea>
-              </label>
-
-              <label class="field">
-                <span class="field-label">
-                  封面图片地址
-                  <small>可选</small>
-                </span>
-                <input
-                  id="article-cover"
-                  class="cover-input"
-                  value=""
-                  placeholder="https://example.com/cover.jpg"
-                />
-              </label>
-            </section>
-
-            <section class="assistant-hints" id="assistant">
-              <div class="hints-heading">
-                <div>
-                  <span class="eyebrow">助手快捷指令</span>
-                  <h2>试试这样描述任务</h2>
+            <div class="reader-layout">
+              <article class="reader-card">
+                <div class="reader-cover-frame">
+                  <img id="reader-cover" src="/west-lake-cover.svg" alt="文章封面" />
+                  <div
+                    id="reader-cover-placeholder"
+                    class="reader-cover-placeholder"
+                    hidden
+                  >
+                    <span>暂无封面</span>
+                    <small>返回文章编辑填写封面地址</small>
+                  </div>
                 </div>
-                <span class="hint-badge">点击右下角 AI 打开</span>
-              </div>
-              <div class="prompt-list">
-                <code>把标题设置为西湖冬景</code>
-                <code>把正文写成一篇文章并填入页面</code>
-                <code>把封面设置为 https://images.example.com/west-lake.jpg</code>
-              </div>
-            </section>
+
+                <div class="reader-content">
+                  <div class="reader-meta-row">
+                    <span class="reader-kicker">西湖 · 冬日手记</span>
+                    <span id="reader-reading-time">约 1 分钟阅读</span>
+                  </div>
+                  <h1 id="reader-title">西湖冬景：在缓慢的光里看见冬天</h1>
+                  <div id="reader-body" class="reader-body"></div>
+                </div>
+              </article>
+
+              <aside class="reader-side">
+                <section class="info-card">
+                  <span class="info-label">稿件数据</span>
+                  <dl>
+                    <div>
+                      <dt>正文字数</dt>
+                      <dd id="reader-word-count">0 字</dd>
+                    </div>
+                    <div>
+                      <dt>预计阅读</dt>
+                      <dd id="reader-reading-time-side">约 1 分钟</dd>
+                    </div>
+                    <div>
+                      <dt>同步状态</dt>
+                      <dd class="status-text">实时同步</dd>
+                    </div>
+                  </dl>
+                </section>
+
+                <section class="demo-note">
+                  <span class="eyebrow">演示提示</span>
+                  <h2>观察页面如何变化</h2>
+                  <p>
+                    打开右下角智能助手，输入“把标题设置为西湖冬景”或“把正文写成一篇文章并填入页面”，再回到这里查看结果。
+                  </p>
+                  <a class="text-link" href="#editor">返回修改稿件 →</a>
+                </section>
+              </aside>
+            </div>
           </section>
 
-          <aside class="preview-column" id="preview">
-            <section class="preview-card">
-              <div class="preview-heading">
-                <span>实时预览</span>
-                <span class="preview-live">
-                  <i></i>
-                  Live
-                </span>
-              </div>
+          <section class="page-view assistant-page" data-page="assistant" hidden>
+            <div class="page-heading">
+              <span class="eyebrow">页面智能助手</span>
+              <h1>把页面操作，变成一句自然语言</h1>
+              <p>
+                Cloud Agent 负责理解任务，WebAgent
+                负责连接当前页面，把结果准确写回指定位置。
+              </p>
+            </div>
 
-              <div class="cover-frame">
-                <img id="cover-preview" alt="文章封面预览" hidden />
-                <div id="cover-placeholder" class="cover-placeholder">
-                  <span>封面预览</span>
-                  <small>填写图片地址后显示</small>
+            <div class="assistant-overview">
+              <article class="assistant-hero-card">
+                <div class="assistant-hero-copy">
+                  <span class="eyebrow">从对话到页面写入</span>
+                  <h2>你只需要说出目标，剩下的交给页面工具</h2>
+                  <p>
+                    不需要记住字段名称，也不用手动复制内容。智能助手会读取页面状态、选择目标并提交修改，过程与结果都会在对话中展示。
+                  </p>
+                  <div class="assistant-actions">
+                    <button class="primary-button" type="button" data-assistant-open>
+                      打开智能助手
+                    </button>
+                    <a class="secondary-button" href="#preview">查看实时预览</a>
+                  </div>
                 </div>
-              </div>
+                <div class="assistant-demo-bubble" aria-hidden="true">
+                  <span>把标题设置为西湖冬景</span>
+                  <strong>已写入 article.title</strong>
+                </div>
+              </article>
 
-              <div class="preview-content">
-                <h2 id="preview-title">未命名文章</h2>
-                <p id="preview-body">从这里开始写作。</p>
-              </div>
+              <aside class="info-card assistant-runtime-card">
+                <span class="info-label">演示环境</span>
+                <dl>
+                  <div>
+                    <dt>页面模式</dt>
+                    <dd>Hybrid</dd>
+                  </div>
+                  <div>
+                    <dt>连接方式</dt>
+                    <dd>OpenTiny WebMCP</dd>
+                  </div>
+                  <div>
+                    <dt>可写目标</dt>
+                    <dd>标题 · 正文 · 封面</dd>
+                  </div>
+                </dl>
+              </aside>
+            </div>
+
+            <section class="capability-grid">
+              <article class="capability-card">
+                <span class="capability-index">01</span>
+                <h3>理解页面</h3>
+                <p>自动读取当前可写目标，知道每个字段在哪里。</p>
+              </article>
+              <article class="capability-card">
+                <span class="capability-index">02</span>
+                <h3>执行操作</h3>
+                <p>调用页面工具完成聚焦、输入、替换和追加。</p>
+              </article>
+              <article class="capability-card">
+                <span class="capability-index">03</span>
+                <h3>过程可见</h3>
+                <p>思考、工具调用、参数和结果都在对话中实时展示。</p>
+              </article>
+              <article class="capability-card">
+                <span class="capability-index">04</span>
+                <h3>立即生效</h3>
+                <p>写入完成后，编辑器与实时预览同步刷新。</p>
+              </article>
             </section>
 
-            <section class="info-card">
-              <span class="info-label">当前稿件</span>
-              <dl>
-                <div>
-                  <dt>状态</dt>
-                  <dd>本地草稿</dd>
+            <div class="assistant-demo-grid">
+              <section class="prompt-studio">
+                <div class="section-heading">
+                  <div>
+                    <span class="eyebrow">直接体验</span>
+                    <h2>点击示例指令，发送给智能助手</h2>
+                  </div>
+                  <span class="hint-badge">会自动打开右下角助手</span>
                 </div>
-                <div>
-                  <dt>页面工具</dt>
-                  <dd>Hybrid 模式</dd>
+                <div class="prompt-cards">
+                  <button
+                    class="prompt-card"
+                    type="button"
+                    data-assistant-prompt="把标题设置为西湖冬景"
+                  >
+                    <span>修改标题</span>
+                    <strong>把标题设置为西湖冬景</strong>
+                    <i>→</i>
+                  </button>
+                  <button
+                    class="prompt-card"
+                    type="button"
+                    data-assistant-prompt="把正文写成一篇文章并填入页面"
+                  >
+                    <span>生成并回填正文</span>
+                    <strong>把正文写成一篇文章并填入页面</strong>
+                    <i>→</i>
+                  </button>
+                  <button
+                    class="prompt-card"
+                    type="button"
+                    data-assistant-prompt="把封面设置为 /west-lake-cover.svg"
+                  >
+                    <span>替换封面</span>
+                    <strong>把封面设置为 /west-lake-cover.svg</strong>
+                    <i>→</i>
+                  </button>
                 </div>
-                <div>
-                  <dt>运行方式</dt>
-                  <dd>OpenTiny WebMCP</dd>
-                </div>
-              </dl>
-            </section>
-          </aside>
+              </section>
+
+              <section class="flow-card">
+                <span class="eyebrow">执行链路</span>
+                <h2>一次页面操作如何完成</h2>
+                <ol class="flow-steps">
+                  <li>
+                    <span>1</span>
+                    <div>
+                      <strong>描述目标</strong>
+                      <p>用户告诉助手想把什么内容写到哪里。</p>
+                    </div>
+                  </li>
+                  <li>
+                    <span>2</span>
+                    <div>
+                      <strong>理解与规划</strong>
+                      <p>Cloud Agent 分析意图并选择页面工具。</p>
+                    </div>
+                  </li>
+                  <li>
+                    <span>3</span>
+                    <div>
+                      <strong>操作页面</strong>
+                      <p>WebAgent 定位目标并执行界面写入。</p>
+                    </div>
+                  </li>
+                  <li>
+                    <span>4</span>
+                    <div>
+                      <strong>刷新结果</strong>
+                      <p>页面与实时预览立即呈现最新内容。</p>
+                    </div>
+                  </li>
+                </ol>
+              </section>
+            </div>
+          </section>
         </main>
       </div>
     </div>

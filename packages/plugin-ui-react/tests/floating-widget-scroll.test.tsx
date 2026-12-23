@@ -115,4 +115,71 @@ describe('FloatingWidget message following', () => {
 
     await act(async () => root.unmount())
   })
+
+  it('shows live progress while streaming and a dedicated error state after failure', async () => {
+    const assistant = {
+      id: 'assistant-progress',
+      runId: 'run-progress',
+      role: 'assistant' as const,
+      content: '',
+      status: 'streaming' as const,
+      process: [
+        {
+          id: 'tool-call-call_1',
+          kind: 'tool_call' as const,
+          title: '调用工具：web_agent / page-agent-tool',
+          input: { action: 'browserState' },
+          createdAt: '2026-12-16T00:00:01.000Z'
+        }
+      ]
+    }
+    const { runtime, publish } = createRuntime({
+      status: 'ready',
+      isOpen: true,
+      isDestroyed: false,
+      messages: [assistant],
+      activeRunId: 'run-progress',
+      capabilityVersion: '1',
+      degraded: false,
+      lastError: undefined,
+      progressMessage: '模型正在思考'
+    })
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+
+    await act(async () => {
+      root.render(<FloatingWidget runtime={runtime} />)
+    })
+
+    expect(container.querySelector('.wa-status')?.getAttribute('data-status')).toBe(
+      'running'
+    )
+    expect(container.querySelector('.wa-progress-shimmer')?.textContent).toBe(
+      '模型正在思考'
+    )
+    expect(container.querySelector('.wa-elapsed')?.textContent).toContain('已用')
+
+    await act(async () => {
+      publish({
+        messages: [
+          {
+            ...assistant,
+            content: 'Cloud Agent Session 准备失败',
+            status: 'error'
+          }
+        ],
+        activeRunId: undefined,
+        progressMessage: undefined,
+        lastError: 'Cloud Agent Session 准备失败'
+      })
+    })
+
+    expect(container.querySelector('.wa-live-progress')).toBeNull()
+    expect(container.querySelector('.wa-message-error-line')?.textContent).toContain(
+      'Cloud Agent Session 准备失败'
+    )
+
+    await act(async () => root.unmount())
+  })
 })

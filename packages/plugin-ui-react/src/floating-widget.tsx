@@ -52,15 +52,15 @@ export function FloatingWidget({ runtime, title = '智能助手' }: FloatingWidg
               </span>
               <div>
                 <p className="wa-eyebrow">{title}</p>
-                <p className="wa-status" data-status={snapshot.status}>
+                <p
+                  className="wa-status"
+                  data-status={snapshot.activeRunId ? 'running' : snapshot.status}
+                >
                   {statusLabel(snapshot)}
                   {snapshot.capabilityVersion && snapshot.capabilityVersion !== 'none'
                     ? ` · ${snapshot.capabilityVersion}`
                     : ''}
                 </p>
-                {snapshot.progressMessage ? (
-                  <p className="wa-progress">{snapshot.progressMessage}</p>
-                ) : null}
               </div>
             </div>
             <button
@@ -105,14 +105,11 @@ export function FloatingWidget({ runtime, title = '智能助手' }: FloatingWidg
               ) : (
                 snapshot.messages.map((message) => (
                   <article
-                    className={`wa-message wa-message-${message.role}`}
+                    className={`wa-message wa-message-${message.role}${
+                      message.status === 'error' ? ' wa-message-error' : ''
+                    }`}
                     key={message.id}
                   >
-                    {message.role === 'assistant' ? (
-                      <span className="wa-message-avatar" aria-hidden="true">
-                        AI
-                      </span>
-                    ) : null}
                     <div className="wa-message-content">
                       <span className="wa-role">{roleLabel(message.role)}</span>
                       {message.role === 'assistant' && message.process?.length ? (
@@ -121,14 +118,27 @@ export function FloatingWidget({ runtime, title = '智能助手' }: FloatingWidg
                           streaming={message.status === 'streaming'}
                         />
                       ) : null}
-                      {message.role === 'assistant' && message.content ? (
-                        <MarkdownMessage content={message.content} />
+                      {message.role === 'assistant' && message.status === 'error' ? (
+                        <MessageError message={message.content || '智能助手执行失败'} />
+                      ) : message.role === 'assistant' && message.content ? (
+                        <MarkdownMessage
+                          content={message.content}
+                          streaming={message.status === 'streaming'}
+                        />
                       ) : (
-                        <p className="wa-plain-message">
-                          {message.content ||
-                            (message.status === 'streaming' ? '正在处理…' : '')}
-                        </p>
+                        message.role !== 'assistant' && (
+                          <p className="wa-plain-message">{message.content}</p>
+                        )
                       )}
+                      {message.role === 'assistant' && message.status === 'streaming' ? (
+                        <LiveProgress
+                          label={
+                            snapshot.progressMessage ||
+                            progressLabel(message.process) ||
+                            '正在思考'
+                          }
+                        />
+                      ) : null}
                     </div>
                   </article>
                 ))
@@ -159,7 +169,7 @@ export function FloatingWidget({ runtime, title = '智能助手' }: FloatingWidg
               placeholder={
                 snapshot.status === 'connecting'
                   ? '正在连接服务…'
-                  : snapshot.lastError
+                  : snapshot.status === 'error'
                     ? '服务当前不可用'
                     : '请描述需要生成的内容和目标位置'
               }
@@ -207,6 +217,7 @@ export function FloatingWidget({ runtime, title = '智能助手' }: FloatingWidg
 function statusLabel(snapshot: RuntimeSnapshot): string {
   if (snapshot.isDestroyed) return '已关闭'
   if (snapshot.degraded) return '降级模式'
+  if (snapshot.activeRunId) return '正在生成'
 
   const labels: Record<RuntimeSnapshot['status'], string> = {
     idle: '空闲',
@@ -217,6 +228,48 @@ function statusLabel(snapshot: RuntimeSnapshot): string {
     error: '异常'
   }
   return labels[snapshot.status]
+}
+
+function MessageError({ message }: { message: string }) {
+  return (
+    <div className="wa-message-error-line" role="alert">
+      <span className="wa-message-error-icon" aria-hidden="true">
+        !
+      </span>
+      <span>{message}</span>
+    </div>
+  )
+}
+
+function LiveProgress({ label }: { label: string }) {
+  const startedAt = useRef(Date.now())
+  const [now, setNow] = useState(startedAt.current)
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  const seconds = Math.max(0, Math.floor((now - startedAt.current) / 1000))
+  return (
+    <div className="wa-live-progress" role="status">
+      <span className="wa-progress-shimmer">{label}</span>
+      <span className="wa-elapsed">已用 {seconds} 秒</span>
+    </div>
+  )
+}
+
+function progressLabel(
+  process: NonNullable<RuntimeSnapshot['messages'][number]['process']> | undefined
+): string {
+  const last = process?.at(-1)
+  if (!last) return ''
+  if (last.kind === 'tool_call') {
+    return `正在调用 ${last.title.replace(/^调用工具[：:]\s*/, '') || '工具'}`
+  }
+  if (last.kind === 'tool_result') return '已收到工具结果，正在生成回复'
+  if (last.kind === 'thinking') return '正在思考'
+  return ''
 }
 
 function roleLabel(role: 'user' | 'assistant' | 'system'): string {

@@ -201,7 +201,8 @@ export class PluginRuntime {
     this.updateSnapshot({
       messages: [...this.snapshot.messages, userMessage, assistantMessage],
       activeRunId: runId,
-      progressMessage: 'Cloud Agent 正在处理'
+      progressMessage: 'Cloud Agent 正在处理',
+      lastError: undefined
     })
     this.emit('message', { role: 'user', content: normalized }, runId)
 

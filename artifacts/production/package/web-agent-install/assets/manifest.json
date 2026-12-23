@@ -4,6 +4,6 @@
   "environment": "production",
   "global": "WebAgentPlugin",
   "file": "web-agent-plugin.umd.js",
-  "bytes": 1243643,
-  "sha256": "b636168433bf144717af8f1c75bdb93ee0066341212a469774c8e1b6ded0dfdc"
+  "bytes": 1247183,
+  "sha256": "02b7f759d6ef26647491ce2702b666c70b2c8e0dd4d5d17db31dee446322f1ca"
 }

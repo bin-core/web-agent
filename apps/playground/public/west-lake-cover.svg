@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" role="img" aria-label="西湖冬日湖景插画">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0.7" y2="1">
+      <stop offset="0" stop-color="#15233f" />
+      <stop offset="0.52" stop-color="#5d6c88" />
+      <stop offset="1" stop-color="#efb18f" />
+    </linearGradient>
+    <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7387a0" />
+      <stop offset="0.45" stop-color="#344c68" />
+      <stop offset="1" stop-color="#152b43" />
+    </linearGradient>
+    <linearGradient id="mountainFar" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6f7890" stop-opacity="0.84" />
+      <stop offset="1" stop-color="#3d4962" stop-opacity="0.38" />
+    </linearGradient>
+    <linearGradient id="mountainNear" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#263852" />
+      <stop offset="1" stop-color="#17263c" />
+    </linearGradient>
+    <radialGradient id="sunGlow">
+      <stop offset="0" stop-color="#fff1d3" stop-opacity="0.95" />
+      <stop offset="0.42" stop-color="#f6c395" stop-opacity="0.34" />
+      <stop offset="1" stop-color="#f6c395" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="reflection" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffd9b2" stop-opacity="0" />
+      <stop offset="0.48" stop-color="#ffd9b2" stop-opacity="0.62" />
+      <stop offset="1" stop-color="#ffd9b2" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="675" fill="url(#sky)" />
+  <circle cx="862" cy="188" r="190" fill="url(#sunGlow)" />
+  <circle cx="862" cy="188" r="44" fill="#ffe9c7" />
+
+  <path
+    d="M0 325 C135 246 238 258 332 306 C425 218 545 214 635 300 C748 246 830 262 908 311 C1005 259 1108 260 1200 313 L1200 398 L0 398 Z"
+    fill="url(#mountainFar)"
+  />
+  <path
+    d="M0 366 C102 326 180 298 282 337 C380 299 460 299 554 351 C666 311 785 302 885 354 C980 319 1090 323 1200 357 L1200 420 L0 420 Z"
+    fill="url(#mountainNear)"
+  />
+
+  <path
+    d="M0 392 C168 370 339 376 512 391 C706 407 940 402 1200 376 L1200 675 L0 675 Z"
+    fill="url(#lake)"
+  />
+
+  <path
+    d="M690 420 C760 432 816 450 860 478 C902 448 975 430 1070 417 C983 445 923 468 867 504 C808 470 753 444 690 420 Z"
+    fill="#f5d3b5"
+    opacity="0.22"
+  />
+  <path
+    d="M772 462 C828 468 875 485 902 510 C934 489 979 476 1034 469 C984 487 948 505 905 530 C871 507 826 483 772 462 Z"
+    fill="#f5d3b5"
+    opacity="0.18"
+  />
+
+  <path
+    d="M236 482 C320 449 390 449 475 482 L467 500 C390 474 324 474 244 500 Z"
+    fill="#101e30"
+    opacity="0.9"
+  />
+  <path
+    d="M292 467 C330 427 396 427 434 467 L421 477 C390 448 340 448 308 477 Z"
+    fill="#101e30"
+    opacity="0.9"
+  />
+  <path d="M314 457 H414" stroke="#f1c7a3" stroke-width="3" opacity="0.35" />
+  <path d="M346 425 H380 L371 456 H355 Z" fill="#16283e" />
+  <path d="M332 424 Q363 402 394 424 Z" fill="#0d1b2c" />
+  <path d="M362 395 V424" stroke="#0d1b2c" stroke-width="4" />
+
+  <g opacity="0.66">
+    <path d="M805 462 H935" stroke="url(#reflection)" stroke-width="5" />
+    <path d="M772 486 H968" stroke="url(#reflection)" stroke-width="3" />
+    <path d="M822 510 H920" stroke="url(#reflection)" stroke-width="4" />
+    <path d="M748 538 H991" stroke="url(#reflection)" stroke-width="2" />
+    <path d="M842 566 H908" stroke="url(#reflection)" stroke-width="3" />
+  </g>
+
+  <g fill="none" stroke="#0b1828" stroke-linecap="round">
+    <path d="M82 612 C89 545 84 501 64 460" stroke-width="5" />
+    <path d="M115 620 C124 565 125 522 116 483" stroke-width="4" />
+    <path d="M152 624 C164 572 176 538 191 514" stroke-width="4" />
+    <path d="M1005 614 C996 552 999 498 1015 454" stroke-width="5" />
+    <path d="M1064 621 C1052 560 1054 510 1071 472" stroke-width="4" />
+    <path d="M1114 625 C1100 573 1098 529 1106 492" stroke-width="4" />
+  </g>
+  <g fill="#b78764" opacity="0.82">
+    <ellipse cx="62" cy="463" rx="7" ry="23" transform="rotate(-18 62 463)" />
+    <ellipse cx="117" cy="489" rx="6" ry="20" transform="rotate(8 117 489)" />
+    <ellipse cx="190" cy="519" rx="6" ry="18" transform="rotate(34 190 519)" />
+    <ellipse cx="1016" cy="459" rx="7" ry="23" transform="rotate(16 1016 459)" />
+    <ellipse cx="1072" cy="478" rx="6" ry="20" transform="rotate(-12 1072 478)" />
+    <ellipse cx="1104" cy="499" rx="6" ry="18" transform="rotate(-26 1104 499)" />
+  </g>
+
+  <g fill="#dbe8f4" opacity="0.34">
+    <rect x="180" y="550" width="112" height="3" rx="1.5" />
+    <rect x="205" y="570" width="72" height="2" rx="1" />
+    <rect x="412" y="585" width="144" height="3" rx="1.5" />
+    <rect x="462" y="605" width="96" height="2" rx="1" />
+    <rect x="710" y="593" width="126" height="3" rx="1.5" />
+    <rect x="758" y="614" width="62" height="2" rx="1" />
+  </g>
+</svg>

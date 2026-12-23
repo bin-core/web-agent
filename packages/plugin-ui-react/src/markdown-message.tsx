@@ -32,14 +32,16 @@ const components: Components = {
 
 export type MarkdownMessageProps = {
   content: string
+  streaming?: boolean
 }
 
-export function MarkdownMessage({ content }: MarkdownMessageProps) {
+export function MarkdownMessage({ content, streaming = false }: MarkdownMessageProps) {
   return (
     <div className="wa-markdown">
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components} skipHtml>
         {content}
       </ReactMarkdown>
+      {streaming ? <span className="wa-stream-cursor" aria-hidden="true" /> : null}
     </div>
   )
 }
