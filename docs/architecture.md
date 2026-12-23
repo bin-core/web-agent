@@ -72,9 +72,11 @@ lifecycle.
 ## Session Startup
 
 ```text
-1. Plugin selects pageToolsMode. Default hybrid mode registers OpenTiny
-   page-agent-tool plus ui.list_targets and ui.apply_patch. Generic mode
-   registers only page-agent-tool; adapter mode registers only the ui tools.
+1. Plugin selects pageToolsMode. All modes register editor-independent
+   `rich_text.list_editors`, `rich_text.select_text`, and `rich_text.format`.
+   Hybrid registers OpenTiny `page-agent-tool` plus `ui.list_targets` and
+   `ui.apply_patch`. Generic registers `page-agent-tool` plus the rich-text
+   tools. Adapter registers the UI tools plus the rich-text tools.
 2. OpenTinyPageBridge connects WebMcpClient to WebAgent.
 3. WebAgent returns pageSessionId.
 4. Plugin calls BFF POST /sessions/{pageSessionId}/prepare without routing
@@ -95,10 +97,11 @@ lifecycle.
 User message
   → plugin POST BFF /chat/stream
   → BFF sends user.message to the Cloud Agent
-  → Cloud Agent calls page-agent-tool, or ui.list_targets/ui.apply_patch
+  → Cloud Agent calls page-agent-tool, rich_text.*, or ui.list_targets/ui.apply_patch
   → Cloud Agent calls WebAgent through MCP
   → WebAgent forwards to OpenTiny WebMCP
-  → generic tool operates DOM, or semantic tools execute a Host UI Adapter
+  → generic tool operates DOM, rich_text.* selects a DOM Range and formats text,
+    or semantic tools execute a Host UI Adapter with optional target feedback
   → MCP result returns to the Cloud Agent
   → BFF normalizes Cloud Agent SSE
   → plugin renders deltas and completion

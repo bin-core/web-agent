@@ -42,3 +42,29 @@
 - `/api/v1/plugin/manifests/current`：插件租户能力清单。
 
 这些扩展端点不改变官方 WebAgent MCP 端点的基础路径和协议。
+
+## 插件扩展的 MCP 工具
+
+插件通过 OpenTiny WebMCP 的 `document.modelContext.registerTool()` 扩展以下本地工具：
+
+- `rich_text.list_editors`：发现当前页面的富文本可编辑区域，包括
+  `contenteditable`、同源编辑器 iframe 和开放 Shadow DOM。
+- `rich_text.select_text`：按段落序号和文本内容查找节点，并使用浏览器
+  `Selection` / `Range` 建立选区。
+- `rich_text.format`：在选中的 Range 上执行加粗、斜体、下划线、删除线、颜色等格式。
+
+这三个工具在所有 `pageToolsMode` 下都会注册；它们不依赖 Tiptap、Quill、Lexical
+等具体编辑器 SDK。`ui.list_targets` 和 `ui.apply_patch` 仍只在 `adapter` 或
+`hybrid` 模式注册。
+
+BFF 在向 Cloud Session 写入 `agent.tools` 时，会按模式把对应工具加入
+`web_agent` 的 `mcp_toolset`：
+
+```text
+generic = page-agent-tool + rich_text.*
+adapter = ui.* + rich_text.*
+hybrid  = page-agent-tool + rich_text.* + ui.*
+```
+
+通过 `/api/v1/webmcp/tools?sessionId=<页面sessionId>` 可以检查当前浏览器实际注册的
+工具列表。

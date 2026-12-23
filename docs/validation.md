@@ -1,6 +1,6 @@
 # Validation Record
 
-**Date**: 2026-12-16
+**Date**: 2026-12-23
 
 ## Automated Gates
 
@@ -9,7 +9,7 @@
 - Prettier formatting check
 - ESLint with zero warnings
 - Strict TypeScript check
-- 17 Vitest files, 42 tests
+- 18 Vitest files, 54 tests
 - Workspace builds
 
 ## Build Artifacts
@@ -66,11 +66,20 @@ The UMD bundle was executed in jsdom and verified to:
 - Session update failure archives the newly created Session.
 - Existing MCP servers and tool groups are preserved while the `web_agent`
   entry is replaced.
-- Hybrid mode E2E (default): `page-agent-tool`, `ui.apply_patch`, and
+- Generic mode E2E: `page-agent-tool` and `rich_text.*` were exposed.
+  `browserState` found the article title and body fields, `fill` updated whole
+  content, and `rich_text.select_text` / `rich_text.format` selected and
+  formatted a text range without mouse dragging.
+- Hybrid mode E2E: `page-agent-tool`, `rich_text.*`, `ui.apply_patch`, and
   `ui.list_targets` were all exposed.
-- Generic page-tool E2E: only `page-agent-tool` was exposed.
-  `browserState` found the article title and body fields and `fill` updated both.
-- Adapter mode E2E: only `ui.apply_patch` and `ui.list_targets` were exposed.
+- Adapter mode unit coverage verifies cursor/target feedback through
+  `resolveElement`, OpenTiny SimulatorMask reuse, and the fallback overlay.
+- Assistant state tests verify collapsing keeps the panel mounted and preserves
+  expanded process, scroll position, and follow state; cancellation terminates
+  the streaming assistant message and clears progress state.
+- Contextual rich-text tools are generic DOM implementations: browser Range
+  selection plus editing commands, with DOM Range wrapping fallback when
+  `execCommand` is unavailable.
 
 ## Pending Production Integration
 

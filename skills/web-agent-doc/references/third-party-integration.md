@@ -4,11 +4,12 @@
 
 接入前先选页面交互模式：
 
-- `hybrid`：默认。通用页面工具和业务 Adapter 同时开放。模型优先使用业务
-  Adapter，业务页面没有注册目标时再用通用页面工具。
-- `generic`：只使用 OpenTiny 通用页面工具，不开放
+- `hybrid`：默认。开放 OpenTiny 通用页面工具、通用 `rich_text.*` 工具和业务
+  Adapter。模型优先使用业务 Adapter，业务页面没有注册目标时再用通用页面工具。
+- `generic`：开放 OpenTiny `page-agent-tool` 和通用 `rich_text.*` 工具，不开放
   `ui.list_targets` / `ui.apply_patch`。
-- `adapter`：只使用业务页面注册的 `ui.list_targets` / `ui.apply_patch`。
+- `adapter`：开放业务页面注册的 `ui.list_targets` / `ui.apply_patch`，同时保留
+  通用 `rich_text.*` 工具。
 
 选定模式以后，接入工作分两步：
 
@@ -16,7 +17,7 @@
    `registerUiAdapter`。
 2. 由平台管理员在 Cloud Agent 管理后台配置一次 WebAgent MCP 模板。插件不需要为每个用户生成配置，也不需要传入 `clientKey`。
 
-前端接入和后台配置完成以后，用户只需要正常对话。Agent 会自己生成内容，并调用 `ui.apply_patch` 写入指定表单。
+前端接入和后台配置完成以后，用户只需要正常对话。Agent 会自己生成内容，并根据模式调用 `page-agent-tool`、`rich_text.format` 或 `ui.apply_patch`。
 
 ## 当前状态
 
@@ -45,6 +46,7 @@
   -> Cloud Agent 生成文章
   -> 先检查 ui.list_targets 是否有业务目标
   -> 有业务目标时调用 ui.apply_patch
+  -> 需要局部富文本格式时调用 rich_text.format
   -> 没有业务目标时调用 page-agent-tool
   -> browserState 获取页面元素
   -> fill 填写标题和正文
@@ -94,9 +96,9 @@ CORS_ORIGINS=*
 
 ## 默认 hybrid 模式最小示例
 
-默认模式是 `hybrid`。如果第三方页面没有注册业务 Adapter，插件仍然可以直接
-使用 `page-agent-tool`，所以通用页面不需要定义 `adapterId`、`targetId`，也不用
-写 `apply` 方法。
+默认模式是 `hybrid`。如果第三方页面没有注册业务 Adapter，插件仍然可以使用
+`page-agent-tool` 和通用 `rich_text.*` 工具，所以通用页面不需要定义
+`adapterId`、`targetId`，也不用写 `apply` 方法。
 
 ```html
 <!doctype html>
@@ -150,12 +152,13 @@ CORS_ORIGINS=*
 </html>
 ```
 
-页面加载以后，插件会注册 `page-agent-tool`，同时开放 `ui.list_targets` 和
+页面加载以后，插件会注册 `page-agent-tool`、`rich_text.list_editors`、
+`rich_text.select_text`、`rich_text.format`，同时开放 `ui.list_targets` 和
 `ui.apply_patch`。因为示例没有注册业务 Adapter，`ui.list_targets` 会返回空列表，
-模型随后使用 `page-agent-tool` 获取页面状态并填写输入框。插件内部固定关闭了
-`executeJavascript`，模型不能借这个工具执行任意脚本。
+模型随后使用 `page-agent-tool` 获取页面状态并填写输入框；需要局部富文本格式时使用
+`rich_text.format`。插件内部固定关闭了 `executeJavascript`，模型不能借这个工具执行任意脚本。
 
-这适合普通表单页面。如果页面使用自定义富文本编辑器、复杂的组件状态，或者业务上必须限定哪些字段允许写入，继续使用下面的 Adapter 模式。
+这适合普通表单和常见 `contenteditable` 富文本页面。如果页面使用复杂的组件状态，或者业务上必须限定哪些字段允许写入，继续使用下面的 Adapter 模式。
 
 ## Adapter 模式完整示例
 
@@ -305,15 +308,24 @@ CORS_ORIGINS=*
 
 ### `hybrid`：默认模式
 
-模型同时能看到 `page-agent-tool`、`ui.list_targets` 和 `ui.apply_patch`。
-推荐让模型先调用 `ui.list_targets`：有业务 Adapter 时走 `ui.apply_patch`，返回空
-列表时再使用 `page-agent-tool`。
+模型同时能看到 `page-agent-tool`、`rich_text.*`、`ui.list_targets` 和
+`ui.apply_patch`。推荐让模型先调用 `ui.list_targets`：有业务 Adapter 时走
+`ui.apply_patch`，返回空列表时再使用 `page-agent-tool`。局部富文本格式化优先使用
+`rich_text.format`。
 
 这个模式既能即插即用地操作普通页面，也允许重要页面逐步补上确定性 Adapter。
 
 ### `generic`：只用通用页面工具
 
-插件注册 OpenTiny 的 `page-agent-tool`。模型可以调用以下动作：
+插件注册 OpenTiny 的 `page-agent-tool`，并额外提供与编辑器无关的通用工具：
+
+```text
+rich_text.list_editors
+rich_text.select_text
+rich_text.format
+```
+
+`page-agent-tool` 支持以下动作：
 
 - `browserState`：读取页面可访问性树和元素编号
 - `searchTree`：搜索页面元素
@@ -324,20 +336,42 @@ CORS_ORIGINS=*
 - `hover`：悬停
 - `clipboard`：读写剪贴板
 
-这个模式不需要 `registerUiAdapter`。第三方页面接入成本最低，但页面结构变化、重复标签和富文本编辑器可能影响填写准确度。
+这个模式不需要 `registerUiAdapter`。第三方页面接入成本最低。对于“把第二段中的某个词改红并加粗”这类操作，使用 `rich_text.select_text` 或 `rich_text.format`，插件会直接操作浏览器 `Selection` 和 `Range`，不依赖鼠标拖选，也不依赖 Tiptap、Quill 等特定编辑器 SDK。
+
+`rich_text.format` 示例参数：
+
+```json
+{
+  "editorId": "article-body",
+  "paragraph": 2,
+  "text": "清晨",
+  "marks": {
+    "bold": true,
+    "color": "#e5484d"
+  }
+}
+```
+
+插件会定位 DOM 文本节点，建立 Range 选区，再调用浏览器编辑命令。可识别的
+`contenteditable`、同源编辑器 iframe 和开放 Shadow DOM 编辑区都可以被扫描到。
 
 插件会把 `executeJavascript` 固定设为关闭。模型不会获得任意执行 JavaScript 的能力。
 
 ### `adapter`：只用业务 UI Adapter
 
-插件只向模型暴露：
+插件向模型暴露：
 
 ```text
 ui.list_targets
 ui.apply_patch
+rich_text.list_editors
+rich_text.select_text
+rich_text.format
 ```
 
-业务页面必须通过 `registerUiAdapter` 定义可写区域。适合字段固定、需要业务校验、或者要同步 React/Vue 状态的页面。
+业务页面必须通过 `registerUiAdapter` 定义可写区域。适合字段固定、需要业务校验、
+或者要同步 React/Vue 状态的页面。即使使用 `adapter` 模式，通用 `rich_text.*` 工具
+仍然可用。
 
 `auth` 有几种写法。
 
@@ -375,6 +409,22 @@ auth: {
 
 1. `listTargets()`：告诉 Agent 当前页面允许写哪里。
 2. `apply(patch)`：收到内容后，真正更新页面状态或 DOM。
+
+还可以实现可选的 `resolveElement(targetId)`，返回该目标对应的 DOM 元素：
+
+```js
+resolveElement(targetId) {
+  return document.querySelector(
+    `[data-web-agent-target="${CSS.escape(targetId)}"]`
+  )
+}
+```
+
+返回元素后，`ui.apply_patch` 执行前会展示光标移动、目标边框和点击波纹，写入后再
+短暂保留高亮。能力本身不绑定文章或编辑器场景，输入框、按钮、表格单元格、设置项、
+图片容器等任意 DOM 元素都可以使用。`hybrid` 模式复用 OpenTiny SimulatorMask；
+纯 `adapter` 模式使用插件自带兜底光标层。没有实现 `resolveElement` 时写入仍正常
+执行，只是不展示目标交互动画。
 
 它不是模型，也不是 MCP Server。它只在本页面执行，不会把 DOM 细节暴露给 Agent。Agent 传进来的只有：
 
@@ -441,6 +491,10 @@ export function ArticlePage() {
         ]
       },
 
+      resolveElement(targetId) {
+        return document.querySelector(`[data-web-agent-target="${CSS.escape(targetId)}"]`)
+      },
+
       async apply(patch) {
         if (typeof patch.value !== 'string') {
           return { success: false, message: '内容必须是字符串' }
@@ -485,6 +539,7 @@ export function ArticlePage() {
   return (
     <main>
       <input
+        data-web-agent-target="article.title"
         value={article.title}
         onChange={(event) =>
           setArticle((current) => ({
@@ -495,6 +550,7 @@ export function ArticlePage() {
       />
 
       <textarea
+        data-web-agent-target="article.body"
         value={article.body}
         onChange={(event) =>
           setArticle((current) => ({
@@ -841,18 +897,20 @@ Cloud Agent 和 WebAgent 不在同一台机器时，把 `WEB_AGENT_URL` 中的
 ```text
 你是页面操作智能体，负责理解用户需求，并通过 WebAgent MCP 操作当前浏览器页面。
 
-当前页面可能提供两组工具：
+当前页面可能提供三类工具：
 - page-agent-tool：通过 browserState 观察页面，再使用 fill、select、click 等通用动作。
+- rich_text.list_editors / rich_text.select_text / rich_text.format：通过浏览器 Range 选择并格式化富文本中的指定文字，不需要拖选。
 - ui.list_targets / ui.apply_patch：业务页面注册的语义化页面目标。
 
 执行规则：
-1. 如果 ui.list_targets 可用，先查看当前页面是否注册了业务目标。
-2. 有匹配的业务目标时优先使用 ui.apply_patch。
-3. 没有业务目标时再使用 page-agent-tool：先调用 browserState，根据返回的元素编号和标签填写页面。
-4. 每次 click、fill、select 前使用最新的 browserState；DOM 变化后不要继续使用旧编号。
-5. 不要使用 Write、Edit 或 Bash 创建 HTML 文件来代替页面操作。
-6. 工具失败时直接说明原因，不要声称页面已经修改成功。
-7. 只有用户明确要求生成独立文件时，才允许写工作区文件。
+1. 给已有富文本设置局部格式时，优先使用 rich_text.format；不要要求用户手动拖选文字。
+2. 如果 ui.list_targets 可用，查看当前页面是否注册了业务目标。
+3. 有匹配的业务目标时优先使用 ui.apply_patch。
+4. 没有业务目标时再使用 page-agent-tool：先调用 browserState，根据返回的元素编号和标签填写页面。
+5. 每次 click、fill、select 前使用最新的 browserState；DOM 变化后不要继续使用旧编号。
+6. 不要使用 Write、Edit 或 Bash 创建 HTML 文件来代替页面操作。
+7. 工具失败时直接说明原因，不要声称页面已经修改成功。
+8. 只有用户明确要求生成独立文件时，才允许写工作区文件。
 ```
 
 ### 工具权限
@@ -884,6 +942,24 @@ Cloud Agent 和 WebAgent 不在同一台机器时，把 `WEB_AGENT_URL` 中的
     },
     {
       "name": "page-agent-tool",
+      "permission_policy": {
+        "type": "always_allow"
+      }
+    },
+    {
+      "name": "rich_text.list_editors",
+      "permission_policy": {
+        "type": "always_allow"
+      }
+    },
+    {
+      "name": "rich_text.select_text",
+      "permission_policy": {
+        "type": "always_allow"
+      }
+    },
+    {
+      "name": "rich_text.format",
       "permission_policy": {
         "type": "always_allow"
       }
@@ -924,7 +1000,8 @@ Cloud Agent Token 只放在 BFF 服务端。浏览器只拿 BFF 的短期访问 
 
 页面加载插件以后：
 
-1. OpenTiny WebMCP 在浏览器里注册 `ui.list_targets` 和 `ui.apply_patch`。
+1. 插件按 `pageToolsMode` 注册 `page-agent-tool`、`rich_text.*` 和/或
+   `ui.list_targets`、`ui.apply_patch`。
 2. 插件使用 WebAgent 地址建立一个浏览器会话。
 3. WebAgent 返回当前页面独立的 `sessionId`。
 4. 插件请求 BFF 为这个页面创建 Cloud Session。
@@ -934,7 +1011,7 @@ Cloud Agent Token 只放在 BFF 服务端。浏览器只拿 BFF 的短期访问 
    `sessionId`。
 8. Cloud Agent 使用更新后的 Session 快照调用 WebAgent。
 9. WebAgent 按 URL 中的 `sessionId` 找到当前页面，转发工具列表和工具调用。
-10. 浏览器执行 UI Adapter，再把 `success` 返回给 Cloud Agent。
+10. 浏览器执行通用页面工具、`rich_text.*` 或 UI Adapter，再把结果返回给 Cloud Agent。
 
 页面刷新后 OpenTiny 会生成新的 `sessionId`，插件会创建新的 Cloud Session 和 MCP
 连接。旧会话由 BFF 归档。这个流程天然支持同一站点同时打开多个标签页，不需要再
@@ -968,9 +1045,9 @@ GET http://127.0.0.1:8245/api/v1/webmcp/tools?sessionId=<当前页面sessionId>
 
 正常情况下会看到：
 
-- `generic`：`page-agent-tool`
-- `adapter`：`ui.apply_patch`、`ui.list_targets`
-- `hybrid`：以上三个工具
+- `generic`：`page-agent-tool`、`rich_text.list_editors`、`rich_text.select_text`、`rich_text.format`
+- `adapter`：`ui.list_targets`、`ui.apply_patch`，以及三个 `rich_text.*` 工具
+- `hybrid`：上述全部工具
 
 ## 常见问题
 
@@ -1027,6 +1104,24 @@ Agent 使用的 `adapterId` 没有注册，或者对应编辑器已经卸载。�
 页面刷新会断开旧 WebAgent 会话并生成新的 `sessionId`。插件重新初始化后会创建新的
 Cloud Session；等页面连接完成，再检查 `clientSessions` 中是否出现新的页面 ID。
 
+### 工具返回 `Request timed out`
+
+常见原因是页面刷新、服务端重启或网络切换后，旧页面会话已经失效，但 Cloud Agent
+仍绑定着旧的 `pageSessionId`。先检查：
+
+```text
+GET /api/v1/webmcp/tools?sessionId=<当前页面sessionId>
+```
+
+如果长时间无响应，说明该页面客户端已经失效。刷新浏览器页面重新建立会话；如果
+Cloud Agent 里已有卡住的运行任务，先取消或归档旧 Session。
+
+### 富文本局部格式没有生效
+
+不要使用 `page-agent-tool.fill` 去格式化已有段落，它只能整体替换编辑区。应调用
+`rich_text.list_editors`、`rich_text.select_text`、`rich_text.format`。如果目标
+编辑器有独立文档模型且浏览器 Range 命令被覆盖，再为该编辑器注册 UI Adapter。
+
 ## 上线前检查
 
 - 业务页面只在编辑器打开时注册 Adapter。
@@ -1038,5 +1133,9 @@ Cloud Session；等页面连接完成，再检查 `clientSessions` 中是否出�
 - BFF 的 `CORS_ORIGINS` 已按需求设置为 `*` 或生产域名白名单。
 - Cloud Agent Token 没有进入前端打包产物。
 - 已经在真实 Cloud Agent MCP 运行时上验证了 `ui.list_targets` 和 `ui.apply_patch`。
+- 富文本页面已验证 `rich_text.list_editors`、`rich_text.select_text` 和
+  `rich_text.format`，无需鼠标拖选即可修改指定文字范围。
+- 实现 `resolveElement` 的 Adapter 已验证写入时显示光标和目标高亮，并在结束后清理遮罩。
+- 助手收起后再次打开仍保留消息、展开状态和滚动位置；停止生成后不再显示进度状态。
 - 失败时页面不会被误报为“写入成功”。
 - 测试过空值、超长正文、不存在的 target、已关闭的编辑器以及网络断开。

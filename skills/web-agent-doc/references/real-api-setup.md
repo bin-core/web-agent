@@ -156,7 +156,8 @@ pnpm dev
 
 ## 数据流
 
-1. OpenTiny 在页面注册 `ui.list_targets` 和 `ui.apply_patch`。
+1. 插件按 `VITE_PAGE_TOOLS_MODE` 在页面注册 `page-agent-tool`、
+   `rich_text.*` 和/或 `ui.list_targets`、`ui.apply_patch`。
 2. `WebMcpClient` 连接 WebAgent，返回页面 `sessionId`。
 3. 插件请求 BFF `/sessions/{sessionId}/prepare`。
 4. BFF 使用固定 Agent 创建 Cloud Session，并写入

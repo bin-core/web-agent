@@ -83,22 +83,56 @@ Do not put the Cloud Agent MCP bearer token in HTML or JavaScript. Use
 
 ### generic
 
-- Exposes `page-agent-tool`
+- Exposes `page-agent-tool`, `rich_text.list_editors`, `rich_text.select_text`,
+  and `rich_text.format`
 - No UI adapter registration
 - Agent uses `browserState`, `searchTree`, `fill`, `select`, `click`, `scroll`,
   and `hover`
+- Agent uses `rich_text.*` for partial rich-text formatting based on browser
+  Selection and Range APIs
 - `executeJavascript` stays disabled
 
 ### adapter
 
-- Exposes `ui.list_targets` and `ui.apply_patch`
+- Exposes `ui.list_targets`, `ui.apply_patch`, and the three `rich_text.*` tools
 - Requires at least one registered UI adapter
 - Best when page state must be changed through framework-owned setters
 
 ### hybrid
 
-- Exposes page-agent and adapter tools
+- Exposes `page-agent-tool`, the three `rich_text.*` tools, and the `ui.*` tools
 - Register adapters only for fields that require deterministic writes
+
+## Editor-independent rich text tools
+
+The plugin registers these tools in every page mode:
+
+- `rich_text.list_editors`: discovers editable roots, including contenteditable
+  editors and same-origin editor iframes.
+- `rich_text.select_text`: locates text by optional 1-based paragraph index and
+  text, then establishes a browser Selection/Range without mouse dragging.
+- `rich_text.format`: selects the matching Range and applies `bold`, `italic`,
+  `underline`, `strike`, or `color`.
+
+Example `rich_text.format` arguments:
+
+```json
+{
+  "editorId": "article-body",
+  "paragraph": 2,
+  "text": "清晨",
+  "marks": {
+    "bold": true,
+    "color": "#e5484d"
+  }
+}
+```
+
+The tools are editor-independent. They do not import Tiptap, Lexical, Quill, or
+another editor SDK. The plugin locates DOM text nodes, creates a Range, applies
+browser editing commands when available, and falls back to DOM Range wrapping
+for supported mark insertions. Complex model-based editors can still add an
+adapter when higher fidelity is required.
 
 ## UI adapter
 
@@ -118,6 +152,10 @@ const unregister = plugin.registerUiAdapter({
     ]
   },
 
+  resolveElement(targetId) {
+    return document.querySelector(`[data-web-agent-target="${CSS.escape(targetId)}"]`)
+  },
+
   async apply(patch) {
     if (patch.operation !== 'replace' && patch.operation !== 'append') {
       return { success: false, message: 'Unsupported operation' }
@@ -134,6 +172,14 @@ const unregister = plugin.registerUiAdapter({
 
 `listTargets()` must return only targets that currently exist and are writable.
 Unregister an adapter when its route, editor, or modal unmounts.
+
+`resolveElement(targetId)` is optional and generic across page types. It can
+return any DOM element: an input, button, table cell, media container, settings
+control, or custom widget root. When present, the bridge moves the cursor to the
+element, outlines the target, triggers a click ripple, and then calls `apply()`.
+In `hybrid` mode this reuses the OpenTiny SimulatorMask; in `adapter` mode it
+uses a built-in fallback overlay. Omitting `resolveElement` keeps the write
+working without visual feedback.
 
 `apply()` must update the application's source of truth. Changing only an input
 node is insufficient for React, Vue, Angular, or other controlled components.
@@ -181,8 +227,10 @@ await plugin.destroy()
 
 Useful instance methods:
 
-- `open()`, `close()`
-- `sendMessage(text)`, `cancel()`
+- `open()`, `close()` — hiding the panel keeps the conversation, expanded
+  process steps, scroll position, and draft input; `destroy()` ends the session
+- `sendMessage(text)`, `cancel()` — cancelling finishes the current assistant
+  message and clears active progress state
 - `registerUiAdapter(adapter)`
 - `registerLocalTool(tool)`
 - `on(type, listener)`

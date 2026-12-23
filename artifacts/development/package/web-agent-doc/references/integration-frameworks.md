@@ -5,7 +5,11 @@ the floating widget.
 
 The Adapter examples on this page work with the default `hybrid` mode or an
 explicit `pageToolsMode: 'adapter'`. The `generic` mode does not register UI
-Adapters.
+Adapters. All modes register the editor-independent `rich_text.*` tools.
+
+Adapters can implement optional `resolveElement(targetId)` to return the DOM
+node that represents a semantic target. The plugin then shows cursor movement
+and target highlighting during `ui.apply_patch`, regardless of business domain.
 
 ## Plain JavaScript
 

@@ -46,9 +46,16 @@ needed for the question:
    state setter or store in `apply(patch)`; do not recommend changing only the
    DOM input value.
 5. For API design questions, identify the relevant MCP tool
-   (`page-agent-tool`, `ui.list_targets`, or `ui.apply_patch`) and explain the
-   call path through WebAgent, BFF, and Cloud Agent.
-6. When the bundled references do not answer a question, say so explicitly and
+   (`page-agent-tool`, `rich_text.*`, `ui.list_targets`, or `ui.apply_patch`)
+   and explain the call path through WebAgent, BFF, and Cloud Agent.
+6. For partial rich-text formatting, explain the editor-independent
+   `rich_text.list_editors` / `rich_text.select_text` / `rich_text.format`
+   flow using browser Selection and Range. Do not tie the answer to Tiptap or
+   another specific editor unless the user explicitly asks for an adapter.
+7. For UI-adapter visual feedback, describe the optional
+   `UiAdapter.resolveElement(targetId)` contract and note that it works for any
+   DOM element, not only article fields.
+8. When the bundled references do not answer a question, say so explicitly and
    distinguish verified facts from recommendations.
 
 Include the relevant reference filename in the answer so the user knows which

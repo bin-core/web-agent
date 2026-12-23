@@ -19,6 +19,10 @@ React conversation surface and UI adapter system.
 - Single-instance plugin lifecycle with deterministic teardown.
 - Host-registered credentials using an API key or token provider.
 - Host UI adapters with semantic target discovery.
+- Optional adapter target resolution (`resolveElement`) with cursor, target
+  highlight, and click feedback for adapter writes.
+- Editor-independent rich-text tools using browser Selection/Range:
+  `rich_text.list_editors`, `rich_text.select_text`, and `rich_text.format`.
 - Local tools `ui.list_targets` and `ui.apply_patch`.
 - Schema validation and payload size limits before UI writes.
 - Tenant-scoped capability manifests, skill loading, cache fallback, and remote
@@ -115,6 +119,9 @@ artifacts/production/web-agent-skills.zip
           writable: true
         }
       ]
+    },
+    resolveElement(targetId) {
+      return document.querySelector(`[data-web-agent-target="${CSS.escape(targetId)}"]`)
     },
     async apply(patch) {
       document.querySelector('#article-title').value = String(patch.value)
